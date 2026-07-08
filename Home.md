@@ -2,7 +2,7 @@
 - [Literaturrecherche](Literaturrecherche)
 - [Technologien und Programmiersprachen](Technologien-und-programmiersprachen)
 - [Anforderungsanalyse](Anforderungsanalyse)
-- [UML- und Anforderungsdiagramme](Uml--und-anforderungsdiagramme)
+- [UML- und Anforderungsdiagramme](UML‐-und-Anforderungsdiagramme)
 - [Systemarchitektur](Systemarchitektur)
 - [Datenhaltung](Datenhaltung)
 - [Use-Case-Diagramm](Use-case-diagramm)
