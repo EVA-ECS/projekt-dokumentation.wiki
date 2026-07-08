@@ -5,7 +5,7 @@
 - [UML- und Anforderungsdiagramme](UML‐-und-Anforderungsdiagramme)
 - [Systemarchitektur](Systemarchitektur)
 - [Datenhaltung](Datenhaltung)
-- [Use-Case-Diagramm](Use-case-diagramm)
+- [Use-Case-Diagramm](Use‐Case‐Diagramm)
 - [Testkonzept](Testkonzept)
 - [Dockerumgebung](Dockerumgebung)
 - [Quellen](Quellen)
