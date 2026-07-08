@@ -1,14 +1,14 @@
 ## Inhaltsverzeichnis
 - [Literaturrecherche](Literaturrecherche)
-- [Technologien und Programmiersprachen](#technologien-und-programmiersprachen)
-- [Anforderungsanalyse](#anforderungsanalyse)
-- [UML- und Anforderungsdiagramme](#uml--und-anforderungsdiagramme)
-- [Systemarchitektur](#systemarchitektur)
-- [Datenhaltung](#datenhaltung)
-- [Use-Case-Diagramm](#use-case-diagramm)
-- [Testkonzept](#testkonzept)
-- [Dockerumgebung](#dockerumgebung)
-- [Quellen](#quellen)
+- [Technologien und Programmiersprachen](Technologien-und-programmiersprachen)
+- [Anforderungsanalyse](Anforderungsanalyse)
+- [UML- und Anforderungsdiagramme](Uml--und-anforderungsdiagramme)
+- [Systemarchitektur](Systemarchitektur)
+- [Datenhaltung](Datenhaltung)
+- [Use-Case-Diagramm](Use-case-diagramm)
+- [Testkonzept](Testkonzept)
+- [Dockerumgebung](Dockerumgebung)
+- [Quellen](Quellen)
 
 # Aufgabenverteilung
 
