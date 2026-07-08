@@ -29,7 +29,7 @@ Die Clients verbinden sich über **WebSockets** mit einer beliebigen Serverinsta
 
 | Thema | Bearbeiter |
 |--------|------------|
-| Literaturrecherche | Linda |
+| Stakeholder | Linda |
 | Technologien und Programmiersprachen | Linda |
 | Anforderungsanalyse | Siar |
 | UML- und Anforderungsdiagramme | Siar |
