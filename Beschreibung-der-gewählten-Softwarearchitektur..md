@@ -2,7 +2,7 @@
 
 ## Architekturübersicht
 
-# Beschreibung der gewählten Softwarearchitektur.
+Beschreibung der gewählten Softwarearchitektur.
 
 ### Architekturdiagramm
 
