@@ -1,5 +1,5 @@
 ## Inhaltsverzeichnis
-- [Literaturrecherche](#Literaturrecherche)
+- [Literaturrecherche](Literaturrecherche)
 - [Technologien und Programmiersprachen](#technologien-und-programmiersprachen)
 - [Anforderungsanalyse](#anforderungsanalyse)
 - [UML- und Anforderungsdiagramme](#uml--und-anforderungsdiagramme)
