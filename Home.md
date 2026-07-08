@@ -9,3 +9,17 @@
 - [Testkonzept](#testkonzept)
 - [Dockerumgebung](#dockerumgebung)
 - [Quellen](#quellen)
+
+# Aufgabenverteilung
+
+| Thema | Bearbeiter |
+|--------|------------|
+| Literaturrecherche | Linda |
+| Technologien und Programmiersprachen | Linda |
+| Anforderungsanalyse | Siar |
+| UML- und Anforderungsdiagramme | Siar |
+| Systemarchitektur & Datenflüsse | Robin |
+| Datenhaltung | Zein |
+| Use-Case-Diagramm | Niklas |
+| Testkonzept (≥80 % Coverage, TDD) | Robin |
+| Dockerumgebung | Robin |
