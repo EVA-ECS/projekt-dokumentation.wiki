@@ -14,7 +14,7 @@ Die Clients verbinden sich über **WebSockets** mit einer beliebigen Serverinsta
 
 
 ## Inhaltsverzeichnis
-- [Literaturrecherche](Literaturrecherche)
+- [Stakeholder](Stakeholder)
 - [Technologien und Programmiersprachen](Technologien-und-programmiersprachen)
 - [Anforderungsanalyse](Anforderungsanalyse)
 - [UML- und Anforderungsdiagramme](UML‐-und-Anforderungsdiagramme)
