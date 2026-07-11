@@ -4,18 +4,18 @@ Um die Zuverlässigkeit, Sicherheit und Skalierbarkeit des verteilten E2EE-Chat-
 
 Ein zentrales Qualitätsziel der Entwicklung ist das Erreichen einer **Testabdeckung (Test Coverage) von $\ge$ 80 %** über die gesamte Codebasis der Microservices.
 
-## 1. Testabdeckung (Test Coverage $\ge$ 80%)
+## 1. Testabdeckung
 Die Metrik der Testabdeckung dient als quantitativer Indikator für die Qualitätssicherung. Anvisiert wird eine *Statement-* und *Branch-Coverage* (Zweigabdeckung) von mindestens 80 %. 
 * **Warum 80 %?** Dieser Wert stellt in der Praxis einen optimalen Kompromiss dar. Er erzwingt die Abdeckung aller geschäftskritischen Logiken (Kryptographie, Authentifizierung, Routing) und Fehlerpfade (Exception Handling), ohne dass exponentiell steigender Aufwand für triviale Getter/Setter oder Boilerplate-Code entsteht.
 * **Messung:** Die Messung erfolgt automatisiert innerhalb der CI/CD-Pipeline (Continuous Integration). Code-Commits, die die Abdeckung unter diesen Schwellenwert senken, werden vom System (z. B. via SonarQube oder sprachspezifischen Tools wie Istanbul/Jest, JaCoCo, coverage.py) abgelehnt.
 
 ---
 
-## 2. Die Test-Ebenen (Wie genau getestet wird)
+## 2. Die Test-Ebenen
 
 Das System wird auf drei isolierten Ebenen getestet:
 
-### 2.1 Unit-Tests (Komponententests)
+### 2.1 Unit-Tests
 Auf dieser Ebene werden isolierte Funktionen und Klassen unabhängig vom restlichen System getestet. Externe Abhängigkeiten (Datenbanken, RabbitMQ) werden durch **Mocks** oder **Stubs** simuliert.
 * **Fokus:** Validierungslogik, Passwort-Hashing, JWT-freie Session-Generierung.
 * **Kryptographie-Fokus:** Die mathematischen Ver- und Entschlüsselungsfunktionen sowie die Signatur-Generierung/Prüfung werden intensiv mit Unit-Tests validiert. Hierbei wird das Prinzip des *Negative Testing* angewendet: Es wird explizit getestet, ob das System bei einer manipulierten digitalen Signatur oder einem falschen Public Key den Zugriff wie erwartet strikt verweigert.
