@@ -6,7 +6,7 @@ Im Gegensatz zu klassischen, ephemeren (flüchtigen) Chat-Systemen, bei denen di
 Das System basiert auf einer modular aufgebauten Microservices-Architektur, um horizontale Skalierbarkeit und Ausfallsicherheit zu gewährleisten:
 
 1. **Frontend (Web/Mobile App)**: Stellt die Benutzeroberfläche (UI) bereit, verwaltet lokal das asymmetrische Schlüsselpaar (Public/Private Key) des Nutzers im sicheren Speicher des Endgeräts und initiiert eine persistente WebSocket-Verbindung für den bidirektionalen Echtzeit-Datenaustausch.
-2. **Chat-Gateway (API & WebSocket Gateway)**: Fungiert als zentraler Einstiegspunkt (Reverse Proxy). Es übernimmt das Routing von HTTP-Anfragen (wie Login-Prozesse oder Nutzersuchen) und hält die aktiven WebSocket-Verbindungen der Clients.
+2. **Chat-Gateway (API & WebSocket Gateway)**: Fungiert als zentraler Einstiegspunkt (Reverse Proxy). Es übernimmt das Routing von HTTP-Anfragen (wie Login-Prozesse oder Nutzersuchen) und hält die aktiven WebSocket-Verbindungen der Clients. Dieser wird mit Traefik umgesetzt.
 3. **Auth Service**: Verantwortlich für die initiale Authentifizierung (Verifikation von Benutzernamen und Passwort) sowie das nachgelagerte Session-Management.
 4. **Session Store (Redis)**: Ein In-Memory-Datenspeicher, der für ein hochperformantes, zustandsbehaftetes Session-Management eingesetzt wird.
 5. **User & Directory Service**: Verwaltet die Benutzer-Metadaten, ermöglicht die globale Suche nach registrierten Benutzernamen und dient als Verzeichnis für die Verteilung der öffentlichen Schlüssel (Public Keys).
