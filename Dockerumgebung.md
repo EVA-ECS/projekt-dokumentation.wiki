@@ -28,7 +28,7 @@ Diese Container basieren auf offiziellen, fertigen Images, da sie unabhängig vo
   - Ports: Intern `5672` (AMQP), intern `15672` (Management UI - optional lokal nach außen gemappt).
 
 - Redis als `Session Store`
-  - Image: redis:trixie
+  - Image: `redis:trixie`
   - Argumente: Start mit --appendonly yes für rudimentäre Persistenz bei Neustarts.
   - Volumes: `redis_data`.
 
