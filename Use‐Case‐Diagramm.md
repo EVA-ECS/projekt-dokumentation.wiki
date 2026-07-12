@@ -18,5 +18,7 @@ Beschreibung der wichtigsten Anwendungsfälle.
 - ...
 
 ## Diagramm
-<img width="1260" height="732" alt="image" src="https://github.com/user-attachments/assets/2fdda65d-a0cf-4ba8-aecd-ac8a07a68f18" />
+
+<img width="1100" height="1027" alt="image" src="https://github.com/user-attachments/assets/c44365de-009f-46cb-963f-641222a1e393" />
+
 
