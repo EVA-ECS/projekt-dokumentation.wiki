@@ -23,16 +23,11 @@ Ein Benutzer kann an mehreren Chats teilnehmen. Ein Chat kann mehrere Benutzer u
 
 ## Datenbankschema
 
-<html>
-<body>
-<!--StartFragment--><html><head></head><body>
-Tabelle | Beschreibung
--- | --
-Benutzer | Speichert die registrierten Benutzer.
-Chat | Speichert private Chats und Gruppenchats.
-Chat_Mitglied | Ordnet Benutzer den jeweiligen Chats zu.
-Nachricht | Speichert Nachrichten mit Absender, Inhalt und Zeitstempel.
 
-</body></html><!--EndFragment-->
-</body>
-</html>
+Tabelle       | Beschreibung
+--            | --
+Benutzer      | Speichert die registrierten Benutzer.
+Chat          | Speichert private Chats und Gruppenchats.
+Chat_Mitglied | Ordnet Benutzer den jeweiligen Chats zu.
+Nachricht     | Speichert Nachrichten mit Absender, Inhalt und Zeitstempel.
+
