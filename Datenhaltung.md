@@ -21,7 +21,7 @@ Ein Benutzer kann an mehreren Chats teilnehmen. Ein Chat kann mehrere Benutzer u
 
 ## ER-Diagramm
 
-```mermaid
+mermaid
 erDiagram
     BENUTZER ||--o{ CHAT_MITGLIED : nimmt_teil
     CHAT ||--o{ CHAT_MITGLIED : besitzt
