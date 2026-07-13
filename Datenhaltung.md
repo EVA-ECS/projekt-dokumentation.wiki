@@ -21,7 +21,34 @@ Ein Benutzer kann an mehreren Chats teilnehmen. Ein Chat kann mehrere Benutzer u
 
 ## ER-Diagramm
 
-> Grafik einfügen.
+```mermaid
+erDiagram
+    BENUTZER ||--o{ CHAT_MITGLIED : nimmt_teil
+    CHAT ||--o{ CHAT_MITGLIED : besitzt
+    BENUTZER ||--o{ NACHRICHT : sendet
+    CHAT ||--o{ NACHRICHT : enthaelt
+    BENUTZER {
+        int benutzer_id PK
+        string benutzername
+        string passwort_hash
+    }
+    CHAT {
+        int chat_id PK
+        string chat_name
+        string chat_typ
+    }
+    CHAT_MITGLIED {
+        int chat_id FK
+        int benutzer_id FK
+    }
+    NACHRICHT {
+        int nachricht_id PK
+        int chat_id FK
+        int absender_id FK
+        string inhalt
+        datetime zeitstempel
+    }
+
 
 ## Datenbankschema
 
