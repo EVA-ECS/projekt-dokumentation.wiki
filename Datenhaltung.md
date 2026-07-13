@@ -10,10 +10,10 @@ Die Datenbank stellt sicher, dass Nachrichten auch nach einem Neustart des Syste
 
 Die wichtigsten Entitäten sind:
 
-Benutzer: Speichert Benutzername und Anmeldedaten.
-Chat: Repräsentiert einen privaten Chat oder Gruppenchat.
-Chat-Mitglied: Ordnet Benutzer einem Chat zu.
-Nachricht: Speichert den Inhalt, den Absender und den Zeitpunkt einer Nachricht.
+Benutzer     | Speichert Benutzername und Anmeldedaten.
+Chat         |Repräsentiert einen privaten Chat oder Gruppenchat.
+Chat-Mitglied| Ordnet Benutzer einem Chat zu.
+Nachricht    |Speichert den Inhalt, den Absender und den Zeitpunkt einer Nachricht.
 
 Ein Benutzer kann an mehreren Chats teilnehmen. Ein Chat kann mehrere Benutzer und mehrere Nachrichten enthalten.
 
