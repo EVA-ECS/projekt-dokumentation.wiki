@@ -33,3 +33,10 @@ Chat          | Speichert private Chats und Gruppenchats.
 Chat_Mitglied | Ordnet Benutzer den jeweiligen Chats zu.
 Nachricht     | Speichert Nachrichten mit Absender, Inhalt und Zeitstempel.
 
+## Wichtige Anforderungen
+
+- **Konsistenz:** Nachrichten und Mitgliedschaften müssen korrekt gespeichert werden.
+- **Verfügbarkeit:** Die Daten sollen auch beim Ausfall eines Servers erreichbar bleiben.
+- **Skalierbarkeit:** Das System muss eine wachsende Zahl von Benutzern und Nachrichten verarbeiten können.
+- **Datenschutz:** Passwörter und personenbezogene Daten müssen geschützt werden.
+- **Datensicherung:** Regelmäßige Backups verhindern einen dauerhaften Datenverlust.
