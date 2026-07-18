@@ -60,6 +60,40 @@ Zur Gewährleistung einer hohen horizontalen Skalierbarkeit sowie zur Absorption
 
 ![Diagramm](https://github.com/user-attachments/assets/60194ce0-0ce1-4f79-95f5-7f883df62ab0)
 
+
+# Skalierungskonzept: Worker-Instanzen und Competing Consumers
+Ein zentrales Designziel der Microservices-Architektur dieses Chat-Systems ist die horizontale Skalierbarkeit. Besonders die Verarbeitung von Nachrichten (Speicherung und Zustellung) stellt bei vielen parallelen Nutzern einen Flaschenhals dar.
+
+Um diesen aufzulösen, werden der `Storage Service` und der `Delivery Service` nicht als einfache Single-Thread-Anwendungen, sondern als skalierbare Worker-Pools (1...n Instanzen) konzipiert, die über RabbitMQ orchestriert werden. Dies folgt dem bewährten Competing Consumers Pattern.
+
+## Das Competing Consumers Pattern
+Wenn das Chat-Gateway eine neue Nachricht empfängt, pusht es diese in den RabbitMQ-Exchange. Der Exchange leitet Kopien der Nachricht in die `storage.queue` und die `delivery.queue` weiter.
+
+Anstatt nun jeweils nur einen Service zu haben, der diese Queues abarbeitet, können wir dynamisch $n$ Instanzen des `Storage Service` und $m$ Instanzen des `Delivery Service` starten (z. B. als mehrere Docker-Container).
+
+Alle $n$ Storage-Worker lauschen auf dieselbe `storage.queue`. RabbitMQ kümmert sich automatisch um das Load Balancing: Es verteilt die eingehenden Nachrichten nach dem Round-Robin-Prinzip an freie Worker.
+
+Vorteil: Wenn 10.000 Nachrichten pro Sekunde eintreffen, verarbeitet Worker 1 die erste Nachricht, Worker 2 die zweite, usw. Die Last wird perfekt parallelisiert.
+
+## Skalierung des Storage Service (1...n)
+Der Schreibzugriff auf eine relationale oder dokumentenbasierte Datenbank ist ein I/O-intensiver Vorgang.
+Durch multiple Worker-Threads kann das System Datenbank-Verbindungspools (Connection Pooling) effizient nutzen.
+Spitzenlasten (Spikes), z. B. am Silvesterabend, führen nicht zum Absturz des Systems. Die Nachrichten sammeln sich schlimmstenfalls kurzzeitig in der RabbitMQ an (Puffer-Wirkung) und werden von den 1...n Workern kontinuierlich in die Datenbank weggeschrieben, sobald sie Kapazitäten haben.
+
+## Skalierung des Delivery Service (1...n)
+Der Delivery Service hat die rechenintensive Aufgabe, zu prüfen, ob ein Empfänger gerade online ist, und ihm die Nachricht per WebSocket zuzustellen.
+Die Herausforderung (WebSocket Routing):
+Wenn der Chat-Gateway auch auf 1...n Instanzen skalieren wird (was bei vielen Nutzern nötig ist), ist Nutzer A vielleicht mit Gateway 1 verbunden und Nutzer B mit Gateway 2.
+
+Die Lösung über Redis Pub/Sub. Wenn Nutzer B eine WebSocket-Verbindung aufbaut, speichert das Gateway dies im zentralen Redis-Store ab (Mapping: User_B -> Gateway_2). Ein beliebiger Delivery Worker greift sich die Nachricht für Nutzer B aus der RabbitMQ. Der Worker fragt bei Redis an: "Wo ist Nutzer B?". Redis antwortet: "Auf Gateway 2". Der Worker sendet den Zustellbefehl (z. B. über einen internen Redis Pub/Sub-Kanal) direkt an Gateway 2.
+Gateway 2 pusht die Nachricht über den offenen WebSocket an Nutzer B.
+
+
+![Diagramm](https://github.com/user-attachments/assets/2f0d306e-4afb-4a79-8234-147bcc959062)
+
+
+Durch diese Architektur ist das System vollständig horizontal skalierbar. Fängt das System an, bei der Auslieferung zu verzögern, können DevOps-Ingenieure einfach weitere Container des Delivery-Workers starten, ohne das restliche System anrühren zu müssen.
+
 ---
 
 ## Literaturverzeichnis
