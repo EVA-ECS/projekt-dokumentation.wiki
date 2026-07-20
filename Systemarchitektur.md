@@ -57,6 +57,28 @@ Zur Gewährleistung einer hohen horizontalen Skalierbarkeit sowie zur Absorption
 4. **Echtzeit-Zustellung (Delivery)**: Parallel dazu verarbeitet der *Delivery Service* die Daten aus der `delivery.queue`. Der Dienst gleicht die Ziel-User-IDs mit der Routing-Tabelle des Gateways ab. Liegt eine aktive WebSocket-Verbindung vor, wird das verschlüsselte Paket direkt im Push-Verfahren an den Client übermittelt. Befindet sich der Empfänger im Offline-Status, wird das Paket innerhalb der Delivery-Queue verworfen oder quersigniert; der Client synchronisiert die verpassten Datenbestände bei der nächsten Session-Initialisierung inkrementell aus der persistenten Datenbankhistorie.
 
 
+# Queue deklaration
+Die delivery_queue (wird vom` delivery-worker` ausgelesen).
+Die storage_queue (wird vom `storage-worker` ausgelesen).
+
+Oder
+
+1-1 Topic Exchange:
+`chat.private.<Empfänger-ID>` `delivery-worker` weiß mit welchem Server und hört auf Key.
+
+Gruppenchats:
+Eine Nachricht geht an den Routing Key `chat.group.<Gruppen-ID>`.
+
+DLQ bei db health down
+DLQ: `storage_failed_queue`.
+
+Der `storage-worker` versucht, die Nachricht zu speichern. Klappt das nicht, lehnt er die Nachricht mit einem **NACK** (Negative Acknowledge) ohne Requeue ab. RabbitMQ schiebt sie daraufhin automatisch in die DLQ.
+
+# Online / Offline
+
+Wenn sich jemand am `auth-service` anmeldet oder die WebSocket-Verbindung am chat-gateway schließt, wird ein Event (wie `user.status.online` oder `user.status.offline`) an einen Exchange gesendet.
+Der `user-directory-Service` lauscht auf diese Events und aktualisiert den Status im Cache oder in der Datenbank, damit andere Nutzer sofort sehen, dass der Kontakt online gekommen ist.
+
 
 ![Diagramm](https://github.com/user-attachments/assets/60194ce0-0ce1-4f79-95f5-7f883df62ab0)
 
