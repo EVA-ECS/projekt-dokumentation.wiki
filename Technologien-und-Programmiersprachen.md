@@ -18,7 +18,7 @@ Die Architektur sieht vor, dass private Schlüssel und Klartextnachrichten das E
 
 | Technologie | Zweck | Begründung |
 |--------------|-------|------------|
-Node.js| | | |
+Node.js| Laufzeitumgebung für Gateway und Backend-Services| Node.js eignet sich für netzwerk- und I/O-orientierte Anwendungen. Die Services warten überwiegend auf WebSocket-Nachrichten, HTTP-Anfragen, RabbitMQ, Redis oder PostgreSQL. Außerdem stehen passende Bibliotheken für alle benötigten Komponenten zur Verfügung| |
 | | | |
 | | | |
 
