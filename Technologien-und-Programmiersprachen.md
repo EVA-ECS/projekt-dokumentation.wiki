@@ -57,6 +57,8 @@ Das Chat-Gateway benötigt eine HTTP-API, beispielsweise für:
 
 Express ist ein minimales und flexibles Node.js-Webframework, das HTTP-Routing und Middleware zur Verfügung stellt. Es bildet nur eine dünne Schicht über den Funktionen von Node.js und kann daher gut mit dem bestehenden HTTP- und WebSocket-Server verbunden werden.
 
+***
+
 ### WebSocket
 
 Ein klassischer HTTP-Aufruf besteht normalerweise aus einer Anfrage und einer Antwort. Für ein Chat-System müsste der Client neue Nachrichten daher regelmäßig abfragen.
@@ -64,10 +66,9 @@ Ein klassischer HTTP-Aufruf besteht normalerweise aus einer Anfrage und einer An
 WebSockets stellen dagegen eine dauerhafte bidirektionale Kommunikationssitzung zwischen Browser und Server bereit. Nach dem Verbindungsaufbau können beide Seiten selbstständig Daten senden. Das eignet sich besonders für Chats, Benachrichtigungen und Statusänderungen.
 
 Beispiel:
-`
-Client A ───── WebSocket ───── Gateway 1
-Client B ───── WebSocket ───── Gateway 2
-`
+`Client A ───── WebSocket ───── Gateway 1
+Client B ───── WebSocket ───── Gateway 2`
+
 
 
 ### Traefik
