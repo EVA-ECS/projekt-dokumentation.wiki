@@ -18,9 +18,15 @@ Die Architektur sieht vor, dass private Schlüssel und Klartextnachrichten das E
 
 | Technologie | Zweck | Begründung |
 |--------------|-------|------------|
-Node.js| Laufzeitumgebung für Gateway und Backend-Services| Node.js eignet sich für netzwerk- und I/O-orientierte Anwendungen. Die Services warten überwiegend auf WebSocket-Nachrichten, HTTP-Anfragen, RabbitMQ, Redis oder PostgreSQL. Außerdem stehen passende Bibliotheken für alle benötigten Komponenten zur Verfügung| |
-| Express| | |
+|Node.js| Laufzeitumgebung für Gateway und Backend-Services| Node.js eignet sich für netzwerk- und I/O-orientierte Anwendungen. Die Services warten überwiegend auf WebSocket-Nachrichten, HTTP-Anfragen, RabbitMQ, Redis oder PostgreSQL. Außerdem stehen passende Bibliotheken für alle benötigten Komponenten zur Verfügung| |
+| Express| HTTP-API des Chat-Gateways und weiterer Services| Express ist ein schlankes Node.js-Webframework für HTTP-Routing und Middleware. Es lässt sich einfach mit einem HTTP-Server und einer WebSocket-Implementierung kombinieren.|
 | | | |
+| | | | 
+| | | | 
+| | | |
+
+
+
 
 ## Programmiersprachen
 
