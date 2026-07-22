@@ -79,7 +79,7 @@ Der `storage-worker` versucht, die Nachricht zu speichern. Klappt das nicht, leh
 Wenn sich jemand am `auth-service` anmeldet oder die WebSocket-Verbindung am chat-gateway schließt, wird ein Event (wie `user.status.online` oder `user.status.offline`) an einen Exchange gesendet.
 Der `user-directory-Service` lauscht auf diese Events und aktualisiert den Status im Cache oder in der Datenbank, damit andere Nutzer sofort sehen, dass der Kontakt online gekommen ist.
 
-# Aufgaben des Group & Room Service
+# Group & Room Service
 
 - Raum-Metadaten: Erstellt neue Chats (1-zu-1 oder Gruppen) und speichert wer Mitglied in welchem Chat ist.
 
