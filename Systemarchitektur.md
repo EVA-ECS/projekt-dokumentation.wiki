@@ -79,8 +79,17 @@ Der `storage-worker` versucht, die Nachricht zu speichern. Klappt das nicht, leh
 Wenn sich jemand am `auth-service` anmeldet oder die WebSocket-Verbindung am chat-gateway schließt, wird ein Event (wie `user.status.online` oder `user.status.offline`) an einen Exchange gesendet.
 Der `user-directory-Service` lauscht auf diese Events und aktualisiert den Status im Cache oder in der Datenbank, damit andere Nutzer sofort sehen, dass der Kontakt online gekommen ist.
 
+# Aufgaben des Group & Room Service
 
-![Diagramm](https://github.com/user-attachments/assets/60194ce0-0ce1-4f79-95f5-7f883df62ab0)
+- Raum-Metadaten: Erstellt neue Chats (1-zu-1 oder Gruppen) und speichert wer Mitglied in welchem Chat ist.
+
+- Schlüssel-Verteilung (Key Management): Wenn Nutzer A eine Gruppe mit Nutzer B und C erstellt, generiert Nutzer A einen AES-Schlüssel, verschlüsselt diesen mit den Public Keys von A, B und C und sendet das Paket an den Server. Der Group & Room Service speichert diese verschlüsselten Schlüssel ab.
+
+- Zugriffskontrolle: Bevor Nutzer B den AES-Schlüssel für einen Raum herunterladen darf, prüft der Group & Room Service, ob Nutzer B wirklich Mitglied in diesem Raum ist.
+
+
+
+![Diagramm](https://github.com/user-attachments/assets/7f9f6091-2ba9-4834-9b15-8bd76993237e)
 
 
 # Skalierungskonzept: Worker-Instanzen und Competing Consumers
