@@ -1,7 +1,7 @@
-# Literaturrecherche
 
 ## Ziel
-Beschreibt die wissenschaftliche Grundlage des Projekts sowie die Recherche zu Technologien, Methoden und Konzepten.
+Beschreibt die wissenschaftliche Grundlage für wenn es sein soll also wer sind die Stakeholder ! 
+hier fehlen mir die Quellen die dazu passen sollen !
 
 ## Inhalte
 - Projektbezogene Literatur
