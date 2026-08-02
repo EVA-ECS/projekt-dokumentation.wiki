@@ -36,3 +36,69 @@ Sharp, H., Finkelstein, A. & Galal, G. 1999, 'Stakeholder Identification in the 
 Khan, F. M., Khan, J. A., Niazi, I. K., Almasoud, A. S., Abdelmaboud, A. & Hamza, M. A. M. 2022, 'A Comparative Systematic Analysis of Stakeholder's Identification Methods in Requirements Elicitation', IEEE Access, Bd. 10, S. 30982–31011, DOI: 10.1109/ACCESS.2022.3152073.
 
 ISO/IEC/IEEE 2018, *ISO/IEC/IEEE 29148:2018 Systems and software engineering — Life cycle processes — Requirements engineering*, ISO/IEC/IEEE Standard, <https://www.iso.org/standard/72089.html> [Zugriffsdatum: 2. August 2026].
+
+---
+
+# 3. Stakeholderanalyse
+
+Auf Grundlage des Projektziels, der bestehenden Systemarchitektur sowie der wissenschaftlichen Literatur wurden die relevanten Stakeholder des verteilten Echtzeit-Chat-Systems identifiziert. Die Analyse orientiert sich an den Empfehlungen von Sharp et al. (1999) sowie Khan et al. (2022), wonach Stakeholder frühzeitig identifiziert werden sollten, um funktionale und nichtfunktionale Anforderungen vollständig und nachvollziehbar ableiten zu können.
+
+Für das vorliegende Projekt wurden fünf zentrale Stakeholdergruppen identifiziert.
+
+| Stakeholder | Interesse am System | Daraus resultierende Anforderungen |
+|-------------|---------------------|------------------------------------|
+| **Endbenutzer** | Sichere, schnelle und zuverlässige Kommunikation | Echtzeitkommunikation, Ende-zu-Ende-Verschlüsselung, Gruppenchats, Offline-Synchronisation, Integrität der Nachrichten |
+| **Systemadministratoren / DevOps** | Stabiler Betrieb, Überwachung und Skalierbarkeit | Hohe Verfügbarkeit, horizontale Skalierung, Monitoring, Wartbarkeit |
+| **Entwicklerteam** | Klare Systemstruktur und einfache Erweiterbarkeit | Modulare Microservices, dokumentierte Schnittstellen, Testbarkeit |
+| **Datenschutz- und Sicherheitsverantwortliche** | Schutz personenbezogener Daten und sicherer Nachrichtenaustausch | Verschlüsselung, sichere Authentifizierung, Zugriffskontrolle, Datenschutz |
+| **Projektbetreuer / Hochschule** | Wissenschaftlich nachvollziehbare Umsetzung des Projekts | Dokumentation, Begründung der Architekturentscheidungen, Testbarkeit |
+
+## Endbenutzer
+
+Die Endbenutzer stellen die wichtigste Stakeholdergruppe des Systems dar. Sie erwarten eine zuverlässige Echtzeitkommunikation sowie den Schutz ihrer persönlichen Nachrichten vor unbefugtem Zugriff. Darüber hinaus soll das System auch bei temporären Verbindungsabbrüchen eine spätere Synchronisation der Nachrichten ermöglichen.
+
+Aus diesen Anforderungen ergeben sich insbesondere die funktionalen Anforderungen an Echtzeitkommunikation, Ende-zu-Ende-Verschlüsselung, digitale Signaturen, Gruppenverwaltung sowie Offline-Synchronisation.
+
+## Systemadministratoren / DevOps
+
+Administratoren sind für den Betrieb und die Wartung des Systems verantwortlich. Ihr Interesse liegt insbesondere in einer stabilen und skalierbaren Systemarchitektur, welche Lastspitzen verarbeiten und Ausfälle einzelner Komponenten möglichst kompensieren kann.
+
+Hieraus ergeben sich vor allem nichtfunktionale Anforderungen hinsichtlich Skalierbarkeit, Wartbarkeit, Verfügbarkeit und Fehlerbehandlung.
+
+## Entwicklerteam
+
+Das Entwicklerteam benötigt eine klar strukturierte Softwarearchitektur mit eindeutig definierten Verantwortlichkeiten der einzelnen Microservices. Eine modulare Architektur erleichtert zukünftige Erweiterungen sowie die Wartung einzelner Komponenten.
+
+Daraus ergeben sich insbesondere Anforderungen hinsichtlich Modularität, Dokumentation, Testbarkeit und klar definierter Schnittstellen zwischen den einzelnen Diensten.
+
+## Datenschutz- und Sicherheitsverantwortliche
+
+Da das Chat-System personenbezogene Kommunikationsdaten verarbeitet, besitzen Datenschutz und Informationssicherheit eine besondere Bedeutung. Ziel ist es, dass ausschließlich berechtigte Kommunikationspartner Nachrichten lesen können und private Schlüssel niemals das Endgerät verlassen.
+
+Hieraus ergeben sich Anforderungen an Ende-zu-Ende-Verschlüsselung, sichere Authentifizierung, Zugriffskontrolle sowie den Schutz personenbezogener Daten.
+
+## Projektbetreuer / Hochschule
+
+Da das System im Rahmen eines Hochschulprojekts entwickelt wird, stellen auch die Projektbetreuer eine relevante Stakeholdergruppe dar. Neben der technischen Funktionalität wird insbesondere Wert auf eine nachvollziehbare Dokumentation, wissenschaftlich begründete Architekturentscheidungen sowie eine überprüfbare Implementierung gelegt.
+
+Diese Anforderungen spiegeln sich vor allem in einer strukturierten Dokumentation, einer begründeten Architektur sowie einer nachvollziehbaren Anforderungsanalyse wider.
+
+---
+
+# 4. Zusammenhang mit der Anforderungsanalyse
+
+Die identifizierten Stakeholder bilden die fachliche Grundlage für die in der Anforderungsanalyse definierten funktionalen und nichtfunktionalen Anforderungen. Während die Stakeholderanalyse beschreibt, **wer** Anforderungen an das System stellt und **warum** diese entstehen, konkretisiert die Anforderungsanalyse diese Erwartungen in überprüfbare Systemanforderungen.
+
+Die folgende Tabelle zeigt beispielhaft den Zusammenhang zwischen den identifizierten Stakeholdern und den daraus resultierenden Anforderungen.
+
+| Stakeholder | Funktionale Anforderungen | Nichtfunktionale Anforderungen |
+|-------------|--------------------------|--------------------------------|
+| **Endbenutzer** | Echtzeitkommunikation, Benutzerverwaltung, Gruppenverwaltung, E2EE, Nachrichtenzustellung | Sicherheit, Datenschutz, Performance |
+| **Systemadministratoren / DevOps** | Monitoring, Systembetrieb | Skalierbarkeit, Wartbarkeit, Verfügbarkeit |
+| **Entwicklerteam** | Klare Servicegrenzen | Modularität, Testbarkeit, Erweiterbarkeit |
+| **Datenschutz- und Sicherheitsverantwortliche** | Authentifizierung, Zugriffskontrolle | Vertraulichkeit, Integrität |
+| **Projektbetreuer / Hochschule** | Dokumentation | Nachvollziehbarkeit, Qualitätssicherung |
+
+Die in der Anforderungsanalyse definierten funktionalen Anforderungen zur Echtzeitkommunikation, Authentifizierung, Benutzerverwaltung, Ende-zu-Ende-Verschlüsselung sowie Nachrichtenpersistenz lassen sich somit unmittelbar auf die Bedürfnisse der Endbenutzer und Systembetreiber zurückführen. Gleichzeitig begründen die Interessen der Administratoren und Entwickler die nichtfunktionalen Anforderungen hinsichtlich Skalierbarkeit, Wartbarkeit, Sicherheit und Testbarkeit.
+
+Die Stakeholderanalyse ergänzt damit die bestehende Anforderungsanalyse um die fachliche Herleitung der Anforderungen und stellt den Zusammenhang zwischen Projektziel, Anforderungen und Systemarchitektur her.
