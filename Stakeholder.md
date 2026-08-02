@@ -31,4 +31,8 @@ Für das verteilte Echtzeit-Chat-System bedeutet dies, dass die identifizierten 
 
 ## Literaturverzeichnis 
 
-Sharp, H., Finkelstein, A. & Galal, G. 1999, 'Stakeholder Identification in the Requirements Engineering Process', Proceedings of the Tenth International Workshop on Database and Expert Systems Applications (DEXA '99), IEEE Computer Society, Florence, Italy, S. 387–391, DOI: 10.1109/DEXA.1999.795198. Khan, F. M., Khan, J. A., Niazi, I. K., Almasoud, A. S., Abdelmaboud, A. & Hamza, M. A. M. 2022, 'A Comparative Systematic Analysis of Stakeholder's Identification Methods in Requirements Elicitation', IEEE Access, Bd. 10, S. 30982–31011, DOI: 10.1109/ACCESS.2022.3152073. ISO/IEC/IEEE 2018, *ISO/IEC/IEEE 29148:2018 Systems and software engineering — Life cycle processes — Requirements engineering*, ISO/IEC/IEEE Standard, <https://www.iso.org/standard/72089.html> [Zugriffsdatum: 2. August 2026].
+Sharp, H., Finkelstein, A. & Galal, G. 1999, 'Stakeholder Identification in the Requirements Engineering Process', Proceedings of the Tenth International Workshop on Database and Expert Systems Applications (DEXA '99), IEEE Computer Society, Florence, Italy, S. 387–391, DOI: 10.1109/DEXA.1999.795198.
+
+Khan, F. M., Khan, J. A., Niazi, I. K., Almasoud, A. S., Abdelmaboud, A. & Hamza, M. A. M. 2022, 'A Comparative Systematic Analysis of Stakeholder's Identification Methods in Requirements Elicitation', IEEE Access, Bd. 10, S. 30982–31011, DOI: 10.1109/ACCESS.2022.3152073.
+
+ISO/IEC/IEEE 2018, *ISO/IEC/IEEE 29148:2018 Systems and software engineering — Life cycle processes — Requirements engineering*, ISO/IEC/IEEE Standard, <https://www.iso.org/standard/72089.html> [Zugriffsdatum: 2. August 2026].
