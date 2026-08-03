@@ -1,5 +1,3 @@
-# Technologien und Programmiersprachen
-
 ## 1. Ziel dieser Seite
 
 Diese Seite legt fest, welche Programmiersprachen, Frameworks und Bibliotheken für die einzelnen Komponenten des Echtzeit-Chat-Systems eingesetzt werden sollen. Die Entscheidung orientiert sich nicht an persönlichen Vorlieben oder vorhandenen Teamkenntnissen, sondern an den konkreten Anforderungen des Projekts:
