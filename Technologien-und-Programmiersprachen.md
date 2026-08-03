@@ -2,9 +2,9 @@
 
 Diese Seite legt fest, welche Programmiersprachen, Frameworks und Bibliotheken für die einzelnen Komponenten des Echtzeit-Chat-Systems eingesetzt werden sollen. Die Entscheidung orientiert sich nicht an persönlichen Vorlieben oder vorhandenen Teamkenntnissen, sondern an den konkreten Anforderungen des Projekts:
 
-- native Browserunterstützung für Web Crypto, IndexedDB und WebSockets;
+- eine gemeinsame mobile Anwendung für Android und iOS;
+- native Unterstützung für sichere lokale Speicherung, Kryptografie und langlebige WebSocket-Verbindungen;
 - sichere Prüfung von Supabase-JWTs und ECDSA-Signaturen;
-- langlebige WebSocket-Verbindungen;
 - zuverlässige RabbitMQ-Verarbeitung mit Publisher Confirms, Consumer Acknowledgements und Dead-Letter-Queue;
 - transaktionale Speicherung und Idempotenz in PostgreSQL;
 - Redis-TTLs, Presence und Pub/Sub;
@@ -19,25 +19,26 @@ Diese Seite legt fest, welche Programmiersprachen, Frameworks und Bibliotheken f
 
 Für den selbst geschriebenen Anwendungscode werden zwei Sprachen eingesetzt:
 
-1. **TypeScript** für den Webclient, weil der Client direkt auf Browser-APIs zugreifen muss.
+1. **TypeScript** für die mobile Anwendung auf Basis von **React Native mit Expo**. Dadurch können Android und iOS aus einer gemeinsamen Codebasis entwickelt werden.
 2. **C# auf .NET 10 LTS** für alle selbst entwickelten Backenddienste, weil .NET einen sehr guten WebSocket- und HTTP-Stack, einen offiziell von RabbitMQ gepflegten Client sowie ausgereifte PostgreSQL-, Redis-, JWT- und Worker-Bibliotheken bietet.
 
 | Komponente | Sprache bzw. Technologie | Frameworks und Kernbibliotheken |
 | --- | --- | --- |
-| Webclient | TypeScript | React Native with Expo, Vite, `@supabase/supabase-js`, Web Crypto API, native WebSocket API, IndexedDB, `idb`, Zod |
+| Mobile Anwendung | TypeScript | React Native, Expo, Expo Router, `@supabase/supabase-js`, `react-native-url-polyfill`, `expo-crypto`, `expo-secure-store`, `expo-sqlite`, `@react-native-async-storage/async-storage`, `@noble/curves`, `@noble/hashes`, globale WebSocket-API, Zod |
 | Chat-Gateway | C# / .NET 10 LTS | ASP.NET Core, native WebSockets, `JwtBearer`, `System.Security.Cryptography`, `RabbitMQ.Client`, `StackExchange.Redis` |
 | User & Directory Service | C# / .NET 10 LTS | ASP.NET Core Minimal APIs, Entity Framework Core, Npgsql |
 | Group & Room Service | C# / .NET 10 LTS | ASP.NET Core Minimal APIs, Entity Framework Core, Npgsql, Policy-based Authorization |
 | Storage Worker | C# / .NET 10 LTS | .NET Worker Service, `RabbitMQ.Client`, direktes Npgsql |
 | Delivery Service | C# / .NET 10 LTS | .NET Worker Service, `RabbitMQ.Client`, `StackExchange.Redis` |
-| Authentifizierung | Managed Supabase Auth | `supabase-js` im Browser, Supabase-JWKS und `JwtBearer` im Gateway |
+| Authentifizierung | Managed Supabase Auth | `@supabase/supabase-js` in der mobilen Anwendung, Supabase-JWKS und `JwtBearer` im Gateway |
 | Datenbank | Managed Supabase PostgreSQL | SQL-Migrationen, Supabase CLI, Npgsql |
 | Message Broker | RabbitMQ | AMQP 0-9-1, deklarative Exchange-/Queue-Konfiguration, `RabbitMQ.Client` |
 | Laufzeitdaten | Redis | TTL-Schlüssel, Presence, Gateway-Mapping, Pub/Sub, `StackExchange.Redis` |
 | Reverse Proxy | Traefik | YAML, Docker-Labels und TLS-Konfiguration |
 | Containerumgebung | Docker Compose | Compose-YAML, Dockerfiles, Umgebungsvariablen, Secrets und Health Checks |
+| Mobile Builds | Expo Development Builds / EAS Build | Android- und iOS-Entwicklungs-, Test- und Produktionsbuilds |
 | Schnittstellenverträge | Sprachneutral | OpenAPI 3.1, AsyncAPI und JSON Schema |
-| Tests | TypeScript und C# | Vitest, Playwright, xUnit, Testcontainers for .NET und k6 |
+| Tests | TypeScript und C# | Jest, `jest-expo`, React Native Testing Library, Maestro, xUnit, Testcontainers for .NET und k6 |
 
 ---
 
@@ -52,14 +53,15 @@ Beispiele:
 - Traefik ist in Go geschrieben. Wir konfigurieren nur Router, Services, Middleware und TLS. Wir benötigen deshalb kein Go.
 - Docker Compose ist ein Werkzeug, das eine YAML-Beschreibung verarbeitet. Die eigentliche Chatlogik wird nicht in YAML geschrieben.
 - Supabase Auth besteht intern aus mehreren Plattformkomponenten. Da es sich um einen Managed Service handelt, integrieren wir lediglich seine HTTP-, JWT- und JWKS-Schnittstellen.
+- Expo und EAS stellen Entwicklungs- und Build-Werkzeuge bereit. Die fachliche Logik der mobilen Anwendung wird weiterhin in TypeScript geschrieben.
 
 In der Infrastruktur verwenden wir daher vor allem **Konfigurations- und Beschreibungssprachen**:
 
 | Format | Verwendung |
 | --- | --- |
-| YAML | Docker Compose, Traefik und CI-Konfiguration |
+| YAML | Docker Compose, Traefik, Maestro und CI-Konfiguration |
 | Dockerfile | reproduzierbare Container-Images |
-| JSON | RabbitMQ-Definitionen sowie Nachrichtenbeispiele |
+| JSON | Expo-App-Konfiguration, RabbitMQ-Definitionen sowie Nachrichtenbeispiele |
 | SQL | PostgreSQL-Schema, Constraints, Indizes, Migrationen und Löschjobs |
 | TOML | lokales Supabase-CLI-Profil |
 | Umgebungsvariablen und Secrets | Verbindungsdaten und umgebungsspezifische Konfiguration |
@@ -68,22 +70,27 @@ Diese Formate gehören zum Projektstack, sind aber keine zusätzliche Sprache f�
 
 ---
 
-## 4. Webclient
+## 4. Mobile Anwendung mit React Native und Expo
 
 ### 4.1 Auswahl
 
-Der Webclient wird mit **TypeScript**, **React** und **Vite** umgesetzt.
+Die mobile Anwendung wird mit **TypeScript**, **React Native** und **Expo** umgesetzt. Sie verwendet eine gemeinsame Codebasis für Android und iOS. Expo übernimmt den Entwicklungsworkflow sowie die Erstellung von Entwicklungs-, Test- und Produktionsbuilds.
+
+Für ein produktionsnahes Projekt werden **Expo Development Builds** verwendet. Expo Go kann für erste Prototypen hilfreich sein, ist aber nicht die verbindliche Laufzeitumgebung des Projekts.
 
 ### 4.2 Kerntechnologien
 
 | Technologie | Aufgabe |
 | --- | --- |
-| TypeScript | statische Typprüfung für UI, Nachrichtenverträge und Kryptografie-Metadaten |
-| React | komponentenbasierte Chatoberfläche und Zustandsdarstellung |
-| Vite | Entwicklungsserver und optimierter Produktionsbuild |
+| TypeScript | statische Typprüfung für Benutzeroberfläche, Nachrichtenverträge und Kryptografie-Metadaten |
+| React Native | native, komponentenbasierte Chatoberfläche für Android und iOS |
+| Expo | Entwicklungsworkflow, Zugriff auf unterstützte Gerätefunktionen und Projektkonfiguration |
+| Expo Router | dateibasierte Navigation zwischen Anmeldung, Chatliste, Chatraum, Gruppen und Einstellungen |
+| Expo Development Builds / EAS Build | reproduzierbare Entwicklungs-, Test- und Produktionsbuilds für Android und iOS |
 | `@supabase/supabase-js` | Registrierung, Anmeldung, Sitzung und Token-Refresh |
-| Web Crypto API | ECDH, ECDSA, HKDF, AES-GCM und sichere Zufallswerte |
-| IndexedDB | dauerhafte lokale Ablage nicht exportierbarer `CryptoKey`-Objekte |
-| `idb` | kleiner Promise-basierter Wrapper um die IndexedDB-API |
-| native WebSocket API | Verbindung zum Chat-Gateway nach Einlösen des Tickets |
-| Zod | Laufzeitvalidierung empfangener HTTP- und WebSocket-Daten |
+| `react-native-url-polyfill` | URL-Unterstützung für Bibliotheken, die Browser-kompatible URL-APIs erwarten |
+| `@react-native-async-storage/async-storage` | persistenter Speicher für den von Supabase verwalteten Sitzungszustand |
+| `expo-secure-store` | verschlüsselte lokale Ablage kleiner sensibler Werte, insbesondere privaten Schlüsselmaterials |
+| `expo-sqlite` | lokale, strukturierte Speicherung von Chat-Metadaten, Nachrichten-Cache und Offline-Zustand |
+| `expo-crypto` | kryptografisch sichere Zufallswerte, Hashfunktionen sowie AES-GCM-Ver- und Entschlüsselung |
+| `@noble/curves` | ECDH-Schlüsselaustausch und ECDSA-Signaturen in TypeScript |
