@@ -3,7 +3,7 @@
 Diese Seite legt fest, welche Programmiersprachen, Frameworks und Bibliotheken für die einzelnen Komponenten des Echtzeit-Chat-Systems eingesetzt werden sollen. Die Entscheidung orientiert sich nicht an persönlichen Vorlieben oder vorhandenen Teamkenntnissen, sondern an den konkreten Anforderungen des Projekts:
 
 - eine gemeinsame mobile Anwendung für Android und iOS;
-- native Unterstützung für sichere lokale Speicherung, Kryptografie und langlebige WebSocket-Verbindungen;
+- plattformgerechte Unterstützung für sichere lokale Speicherung, Kryptografie und langlebige WebSocket-Verbindungen;
 - sichere Prüfung von Supabase-JWTs und ECDSA-Signaturen;
 - zuverlässige RabbitMQ-Verarbeitung mit Publisher Confirms, Consumer Acknowledgements und Dead-Letter-Queue;
 - transaktionale Speicherung und Idempotenz in PostgreSQL;
@@ -30,7 +30,7 @@ Für den selbst geschriebenen Anwendungscode werden zwei Sprachen eingesetzt:
 | Group & Room Service | C# / .NET 10 LTS | ASP.NET Core Minimal APIs, Entity Framework Core, Npgsql, Policy-based Authorization |
 | Storage Worker | C# / .NET 10 LTS | .NET Worker Service, `RabbitMQ.Client`, direktes Npgsql |
 | Delivery Service | C# / .NET 10 LTS | .NET Worker Service, `RabbitMQ.Client`, `StackExchange.Redis` |
-| Authentifizierung | Managed Supabase Auth | `@supabase/supabase-js` in der mobilen Anwendung, Supabase-JWKS und `JwtBearer` im Gateway |
+| Authentifizierung | Managed Supabase Auth | `@supabase/supabase-js` in der universellen Anwendung, Supabase-JWKS und `JwtBearer` im Gateway|
 | Datenbank | Managed Supabase PostgreSQL | SQL-Migrationen, Supabase CLI, Npgsql |
 | Message Broker | RabbitMQ | AMQP 0-9-1, deklarative Exchange-/Queue-Konfiguration, `RabbitMQ.Client` |
 | Laufzeitdaten | Redis | TTL-Schlüssel, Presence, Gateway-Mapping, Pub/Sub, `StackExchange.Redis` |
