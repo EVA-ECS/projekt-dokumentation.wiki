@@ -1,9 +1,5 @@
 # Technologien und Programmiersprachen
 
-> **Status:** Technische Empfehlung für die Umsetzung des Proof of Concept (PoC)  
-> **Stand:** 03. August 2026  
-> **Grundlage:** Finalisierte Anforderungsanalyse mit Supabase Auth, Supabase PostgreSQL, RabbitMQ, Redis, Traefik, clientseitiger E2EE und Docker Compose
-
 ## 1. Ziel dieser Seite
 
 Diese Seite legt fest, welche Programmiersprachen, Frameworks und Bibliotheken für die einzelnen Komponenten des Echtzeit-Chat-Systems eingesetzt werden sollen. Die Entscheidung orientiert sich nicht an persönlichen Vorlieben oder vorhandenen Teamkenntnissen, sondern an den konkreten Anforderungen des Projekts:
