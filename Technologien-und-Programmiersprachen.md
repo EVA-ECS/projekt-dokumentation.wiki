@@ -26,7 +26,7 @@ Für den selbst geschriebenen Anwendungscode werden zwei Sprachen eingesetzt:
 
 | Komponente | Sprache bzw. Technologie | Frameworks und Kernbibliotheken |
 | --- | --- | --- |
-| Webclient | TypeScript | React, Vite, `@supabase/supabase-js`, Web Crypto API, native WebSocket API, IndexedDB, `idb`, Zod |
+| Webclient | TypeScript | React Native with Expo, Vite, `@supabase/supabase-js`, Web Crypto API, native WebSocket API, IndexedDB, `idb`, Zod |
 | Chat-Gateway | C# / .NET 10 LTS | ASP.NET Core, native WebSockets, `JwtBearer`, `System.Security.Cryptography`, `RabbitMQ.Client`, `StackExchange.Redis` |
 | User & Directory Service | C# / .NET 10 LTS | ASP.NET Core Minimal APIs, Entity Framework Core, Npgsql |
 | Group & Room Service | C# / .NET 10 LTS | ASP.NET Core Minimal APIs, Entity Framework Core, Npgsql, Policy-based Authorization |
