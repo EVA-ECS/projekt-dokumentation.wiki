@@ -1,73 +1,89 @@
 # Datenhaltung
 
-## 1. Ziel und Architekturentscheidung
+> **Status:** Verbindliche Datenbasis für Klassendiagramm, SQL-Migrationen und Implementierung. Diese Seite ist aus der finalisierten [Anforderungsanalyse](Anforderungsanalyse) abgeleitet. Bei Abweichungen ist die Anforderungsanalyse maßgeblich.
 
-Die Datenhaltung muss drei Anforderungen gleichzeitig erfüllen: dauerhafte Chat-Historien, konsistente Raum- und Berechtigungsdaten sowie den Schutz der Ende-zu-Ende-verschlüsselten Kommunikation. Als **zentrale Anwendungsdatenbank wird PostgreSQL** eingesetzt. Die Entscheidung entspricht der aktuellen Technologieauswahl und der vorhandenen Docker-Compose-Konfiguration mit PostgreSQL 18.
+## 1. Ziel und verbindliche Architekturentscheidung
 
-Diese Seite folgt bewusst der neueren Zielarchitektur aus [Technologien und Programmiersprachen](Technologien-und-Programmiersprachen): Keycloak/OIDC für die Identität, PostgreSQL für fachliche Daten und Redis nur für Laufzeitdaten. Die älteren Beschreibungen eines eigenen Auth Service mit Redis-Sessions sind in Systemarchitektur, Dockerumgebung und Testkonzept noch nicht vollständig angepasst. Diese Abweichung wird daher nicht verschwiegen, sondern in den [offenen Entscheidungen](#11-offene-entscheidungen) festgehalten.
+Die Datenhaltung muss dauerhafte Chat-Historien, konsistente Raum- und Mitgliedschaftsdaten, Offline-Synchronisation und Ende-zu-Ende-Verschlüsselung gemeinsam unterstützen. Der PoC verwendet ein **verwaltetes Supabase-Projekt**:
 
-PostgreSQL ist die fachliche **Source of Truth** für Profile, Räume, Mitgliedschaften, öffentliche Schlüssel, verschlüsselte Raumschlüssel und verschlüsselte Nachrichten. Redis und RabbitMQ ergänzen diese Datenbank, ersetzen sie aber nicht:
+- **Supabase Auth** verwaltet Konten, Passwörter, Sitzungen, Token-Refresh und signierte JWTs im geschützten `auth`-Schema.
+- **Supabase PostgreSQL** ist die fachliche Source of Truth für Profile, öffentliche Schlüssel, Räume, Mitgliedschaften, verschlüsselte Nachrichten, Nachrichten-Schlüsselumschläge und technische Systembestätigungen.
+- **Redis** enthält ausschließlich kurzlebige und rekonstruierbare Laufzeitdaten mit TTL.
+- **RabbitMQ** trennt Persistenz und Echtzeit-Zustellung über zwei permanente Queues.
+- **Der Client** verwahrt private Schlüssel, Klartext und unverschlüsselte AES-Schlüssel. Diese Daten verlassen das Endgerät nicht.
 
-- **PostgreSQL** speichert dauerhafte und relationale Anwendungsdaten.
-- **Keycloak mit eigener PostgreSQL-Datenbank oder eigenem Schema** verwaltet Identitäten, Passwörter und Anmeldesitzungen.
-- **Redis** speichert kurzlebige Laufzeitdaten wie Presence und Gateway-Zuordnungen.
-- **RabbitMQ** puffert und verteilt Arbeitsaufträge für Speicherung und Zustellung.
-- **Der Client** verwahrt private Schlüssel, entschlüsselte Raumschlüssel und Klartextnachrichten. Diese Daten dürfen den Client nicht unverschlüsselt verlassen.
+Keycloak, ein eigener passwortspeichernder Auth Service, zentrale symmetrische Raumschlüssel und Lesebestätigungen (`read_ack`) sind nicht Bestandteil des PoC.
 
-Damit werden die älteren Alternativen `PostgreSQL / MongoDB`, ein selbst gespeicherter `passwort_hash` und ein Klartextfeld `inhalt` verworfen. PostgreSQL unterstützt die benötigten Viele-zu-viele-Beziehungen mit Primär-, Eindeutigkeits- und Fremdschlüssel-Constraints und bietet Transaktionen für zusammengehörige Änderungen [Q1, Q2].
+## 2. Verteilung und Aufbewahrung der Daten
 
-## 2. Verteilung der Daten auf die Speichersysteme
+| Daten | Speicherort | Aufbewahrung | Verbindliche Regel |
+| --- | --- | --- | --- |
+| Konten, Passwörter, Sitzungen und Auth-Metadaten | Supabase-`auth`-Schema | Bis zur Kontolöschung gemäß Supabase-Betrieb | Kein selbst entwickelter Dienst liest oder prüft Passwörter beziehungsweise Passwort-Hashes. |
+| Chat-Profile | Supabase PostgreSQL, Anwendungsschema | Bis zur Kontolöschung | `user_profile.user_id` referenziert `auth.users.id`. |
+| Öffentliche E2EE-Schlüssel und Fingerprints | Supabase PostgreSQL | Bis zur Kontolöschung; referenzierte Schlüsselversionen mindestens so lange wie die zugehörigen Nachrichten | Private Schlüssel werden nicht serverseitig gespeichert. |
+| Räume und Mitgliedschaften | Supabase PostgreSQL | Bis zur Raum- beziehungsweise Kontolöschung | Raumzugriffe werden anhand aktiver Mitgliedschaften autorisiert. |
+| Verschlüsselte Nachrichten und Nachrichten-Schlüsselumschläge | Supabase PostgreSQL | 30 Tage | Anschließend automatisierte Löschung durch einen täglichen Löschjob. |
+| `server_ack` und `delivery_ack` | Supabase PostgreSQL | 30 Tage | `read_ack` ist ausgeschlossen. |
+| WebSocket-Tickets | Redis | 30 Sekunden | Einmalig verwendbar und nach erfolgreicher Prüfung sofort zu löschen. |
+| Presence und `userId -> gatewayId` | Redis | Operative TTL, immer kürzer als oder höchstens 30 Tage | Bei aktiver Verbindung regelmäßig erneuern; nach Ablauf gilt der Benutzer als offline. |
+| Sonstige persistierte Redis-Schlüssel | Redis | Harte maximale TTL von 30 Tagen | Kein fachlicher Datensatz darf ausschließlich in Redis existieren. |
+| `storage.queue` und `delivery.queue` | RabbitMQ | Bis zur erfolgreichen Verarbeitung | Permanente, getrennte Consumer-Pfade. |
+| `chat_dlq_storage` | RabbitMQ | Höchstens 7 Tage | Danach löschen oder kontrolliert zur Fehleranalyse exportieren. |
+| Private Schlüssel, Klartext und unverschlüsselte AES-Schlüssel | Sicherer Client-Speicher | Geräteabhängig | Private Schlüssel liegen nicht exportierbar in IndexedDB; keine Wiederherstellung im Single-Device-PoC. |
 
-| Daten | Speicherort | Dauerhaft? | Rolle |
-|---|---|---:|---|
-| Benutzerkonto, Passwort, Login-Sitzung, Rollen | Keycloak-Datenbank | Ja | Identität und Authentifizierung; nicht Bestandteil des Anwendungsschemas |
-| Chat-Profil und Keycloak-Referenz | PostgreSQL | Ja | Zuordnung der externen Identität zu den Chat-Daten |
-| Öffentliche E2EE-Schlüssel und Fingerprints | PostgreSQL | Ja | Schlüsselverzeichnis und Prüfung historischer Signaturen |
-| Räume, Mitgliedschaften und Berechtigungen | PostgreSQL | Ja | Autorisierung und fachliche Konsistenz |
-| Für Teilnehmer verschlüsselte Raumschlüssel | PostgreSQL | Ja | Schlüsselumschläge (*key envelopes*); kein privater Schlüssel |
-| Chiffretext, Nonce/IV, Authentifizierungs-Tag, Signatur und Metadaten | PostgreSQL | Ja | Persistente Chat-Historie und Offline-Synchronisation |
-| Zustell- und Lesebestätigungen | PostgreSQL | Optional, dauerhaft | Synchronisation zwischen mehreren Geräten und Anzeige des Status |
-| Online-Status und `user_id → gateway_id` | Redis mit TTL | Nein, rekonstruierbar | Schnelles Routing zu einer aktiven WebSocket-Verbindung |
-| `storage.queue`, `delivery.queue`, Retry- und Dead-Letter-Nachrichten | RabbitMQ | Bis zur Verarbeitung | Entkopplung, Lastpufferung und Fehlerbehandlung |
-| Private E2EE-Schlüssel, Klartext und entschlüsselte Raumschlüssel | Sicherer Speicher des Clients | Geräteabhängig | Verlassen das Endgerät nicht unverschlüsselt |
+Redis Pub/Sub besitzt At-most-once-Semantik und ist ausschließlich ein Echtzeitpfad. Supabase PostgreSQL bleibt die dauerhafte Quelle für Offline-Synchronisation. RabbitMQ und Redis dürfen nie die einzige Kopie einer bestätigten Nachricht sein.
 
-Redis Pub/Sub besitzt eine **At-most-once-Semantik**: Ist ein Gateway nicht verbunden, geht der Zustellbefehl verloren. Deshalb wird eine Chatnachricht immer aus PostgreSQL nachladbar gehalten; Redis darf nie die einzige Kopie sein [Q7]. Auch die aktivierte Redis-AOF-Persistenz verbessert nur die Wiederanlaufzeit des Laufzeitspeichers und macht Redis nicht zur Chat-Historie [Q8].
+## 3. Relationales Datenmodell
 
-## 3. Logisches Datenmodell
+### 3.1 Modellierungsregeln
 
-### 3.1 Entitäten
+- Primärschlüssel und fachliche Identitäten verwenden UUIDs.
+- `user_profile.user_id` ist gleichzeitig Primärschlüssel und Fremdschlüssel auf `auth.users.id`.
+- Der vom Client erzeugte `timestamp` wird unverändert als Unix-Zeit in Millisekunden (`bigint`) gespeichert.
+- Serverseitige Zeitpunkte werden als `timestamptz` in UTC gespeichert.
+- Binäre Schlüssel-, IV-, Chiffretext- und Signaturdaten werden nach Base64-Dekodierung als `bytea` persistiert.
+- `stored_seq` ist eine monotone Persistenzposition für Keyset-Pagination. Sie ist keine fachliche oder kausale Nachrichtenreihenfolge.
+- Jede Nachricht verwendet einen neuen 256-Bit-AES-GCM-Schlüssel. Es gibt keine zentralen oder versionierten Raumschlüssel.
 
-| Tabelle | Zweck und zentrale Felder |
-|---|---|
-| `user_profile` | Interne `user_id`, eindeutiger OIDC-`sub` aus Keycloak, Benutzername, Anzeigename und Zeitstempel. Es werden **keine Passwörter** gespeichert. |
-| `user_public_key` | Versionierte öffentliche Schlüssel mit Algorithmus, Fingerprint, Status und Gültigkeitszeitraum. Alte Schlüssel bleiben für die Prüfung historischer Signaturen erhalten. |
-| `chat_room` | Einzel- oder Gruppenchat, optionaler Name, Ersteller und Erstellungszeit. |
-| `room_member` | Viele-zu-viele-Zuordnung zwischen Profil und Raum einschließlich Rolle, Beitritts- und Austrittszeit. |
-| `room_key_envelope` | Eine Version des symmetrischen Raumschlüssels, für jeden berechtigten Teilnehmer separat mit dessen öffentlichem Schlüssel verschlüsselt. |
-| `message` | Clientseitig erzeugte Nachrichten-ID, Raum, Absender, Schlüsselversion, Chiffretext, Nonce, Authentifizierungs-Tag, Signatur sowie Client- und Serverzeit. |
-| `message_receipt` | Optionaler Zustell- oder Lesestatus je Empfänger. Die Kombination aus Nachricht, Empfänger und Status ist eindeutig. |
+### 3.2 Tabellen und Verantwortlichkeiten
 
-Der OIDC-`sub` wird als Zeichenkette gespeichert, weil er eine vom Identity Provider vergebene externe Kennung ist. Zwischen der Anwendungsdatenbank und einer getrennten Keycloak-Datenbank besteht bewusst kein technischer Fremdschlüssel. Die Konsistenz dieser Zuordnung wird über den validierten Token und den User-Directory-Service hergestellt. Keycloak unterstützt eine eigene Datenbank beziehungsweise ein konfigurierbares Datenbankschema [Q9].
+| Tabelle | Zweck und verbindliche Felder |
+| --- | --- |
+| `user_profile` | `user_id`, `username`, `display_name`, `created_at`, `deleted_at`; `user_id` referenziert `auth.users.id`. |
+| `user_public_key` | `key_id`, `user_id`, `purpose`, `algorithm`, `public_key`, `fingerprint`, `status`, `created_at`, `revoked_at`; unterstützt getrennte ECDH- und ECDSA-Schlüsselversionen. |
+| `chat_room` | `room_id`, `room_type`, `name`, `created_by`, `created_at`, `deleted_at`; `room_type` ist `private` oder `group`. |
+| `room_member` | `membership_id`, `room_id`, `user_id`, `status`, `joined_at`, `left_at`; beschreibt Mitgliedschaft, nicht eine zusätzliche Systemrolle. |
+| `message` | `message_id`, `stored_seq`, `room_id`, `sender_id`, `sender_signing_key_id`, `target_type`, `target_id`, `client_timestamp_ms`, `iv`, `ciphertext`, `signature`, `stored_at`, `delete_after`. |
+| `message_key_envelope` | `message_id`, `recipient_user_id`, `encrypted_key`, `algorithm`, `created_at`; pro Nachricht und berechtigtem Empfänger genau ein Umschlag des neuen Nachrichtenschlüssels. |
+| `system_ack` | `ack_id`, `message_id`, `ack_type`, `recipient_user_id`, `occurred_at`, `delete_after`; `ack_type` ist ausschließlich `server_ack` oder `delivery_ack`. |
 
-### 3.2 ER-Diagramm
+`message.target_id` bewahrt den signierten Wert aus dem Nachrichtenvertrag unverändert. Bei privaten Nachrichten bezeichnet er den Empfänger, bei Gruppennachrichten die Gruppe. `message.room_id` ist die relationale Zuordnung für Historie, Mitgliedschaftsprüfung und Abfragen. Das Gateway muss vor der Veröffentlichung sicherstellen, dass `target_id`, `room_id`, Raumtyp und aktive Mitgliedschaften zusammenpassen.
+
+`message_key_envelope` ersetzt die bisherige Tabelle `room_key_envelope`. Ein Umschlag gehört immer zu einer einzelnen Nachricht und einem konkreten Empfänger. Dadurch existiert kein zentraler Raumschlüssel, dessen Verlust oder Offenlegung einen gesamten Raum betreffen würde.
+
+### 3.3 ER-Diagramm
 
 ```mermaid
 erDiagram
-    USER_PROFILE ||--o{ USER_PUBLIC_KEY : besitzt
+    AUTH_USERS ||--o| USER_PROFILE : besitzt
+    USER_PROFILE ||--o{ USER_PUBLIC_KEY : registriert
+    USER_PROFILE ||--o{ CHAT_ROOM : erstellt
     USER_PROFILE ||--o{ ROOM_MEMBER : nimmt_teil
     CHAT_ROOM ||--o{ ROOM_MEMBER : hat
-    USER_PROFILE ||--o{ CHAT_ROOM : erstellt
-    CHAT_ROOM ||--o{ ROOM_KEY_ENVELOPE : verwaltet
-    USER_PROFILE ||--o{ ROOM_KEY_ENVELOPE : empfaengt
     CHAT_ROOM ||--o{ MESSAGE : enthaelt
     USER_PROFILE ||--o{ MESSAGE : sendet
     USER_PUBLIC_KEY ||--o{ MESSAGE : signiert
-    MESSAGE ||--o{ MESSAGE_RECEIPT : hat
-    USER_PROFILE ||--o{ MESSAGE_RECEIPT : bestaetigt
+    MESSAGE ||--o{ MESSAGE_KEY_ENVELOPE : besitzt
+    USER_PROFILE ||--o{ MESSAGE_KEY_ENVELOPE : empfaengt
+    MESSAGE ||--o{ SYSTEM_ACK : bestaetigt
+    USER_PROFILE ||--o{ SYSTEM_ACK : erhaelt
+
+    AUTH_USERS {
+        uuid id PK
+    }
 
     USER_PROFILE {
-        uuid user_id PK
-        string keycloak_subject UK
+        uuid user_id PK, FK
         string username UK
         string display_name
         timestamptz created_at
@@ -77,6 +93,7 @@ erDiagram
     USER_PUBLIC_KEY {
         uuid key_id PK
         uuid user_id FK
+        string purpose
         string algorithm
         bytea public_key
         string fingerprint UK
@@ -91,25 +108,16 @@ erDiagram
         string name
         uuid created_by FK
         timestamptz created_at
+        timestamptz deleted_at
     }
 
     ROOM_MEMBER {
         uuid membership_id PK
         uuid room_id FK
         uuid user_id FK
-        string role
+        string status
         timestamptz joined_at
         timestamptz left_at
-    }
-
-    ROOM_KEY_ENVELOPE {
-        uuid envelope_id PK
-        uuid room_id FK
-        uuid recipient_user_id FK
-        int key_version
-        bytea encrypted_room_key
-        string algorithm
-        timestamptz created_at
     }
 
     MESSAGE {
@@ -117,57 +125,126 @@ erDiagram
         bigint stored_seq UK
         uuid room_id FK
         uuid sender_id FK
-        uuid sender_key_id FK
-        int key_version
+        uuid sender_signing_key_id FK
+        string target_type
+        uuid target_id
+        bigint client_timestamp_ms
+        bytea iv
         bytea ciphertext
-        bytea nonce
-        bytea auth_tag
         bytea signature
-        timestamptz client_created_at
         timestamptz stored_at
+        timestamptz delete_after
     }
 
-    MESSAGE_RECEIPT {
-        uuid receipt_id PK
+    MESSAGE_KEY_ENVELOPE {
+        uuid message_id PK, FK
+        uuid recipient_user_id PK, FK
+        bytea encrypted_key
+        string algorithm
+        timestamptz created_at
+    }
+
+    SYSTEM_ACK {
+        uuid ack_id PK
         uuid message_id FK
+        string ack_type
         uuid recipient_user_id FK
-        string status
         timestamptz occurred_at
+        timestamptz delete_after
     }
 ```
 
-Das Diagramm beschreibt ein logisches Zielschema. Exakte Feldlängen, Kryptografiealgorithmen und Löschregeln werden in versionierten SQL-Migrationen festgelegt. `bytea` eignet sich für binäre Chiffretexte, Signaturen und Schlüsselmaterial; alle fachlichen Zeitangaben werden als `timestamptz` in UTC gespeichert.
+Dieses Modell ist die Grundlage für das Klassendiagramm. SQL-Migrationen dürfen technische Details wie konkrete Enum-Typen oder Feldlängen ergänzen, aber keine der dargestellten Entitäten, Beziehungen oder Aufbewahrungsregeln ohne abgestimmte Änderung dieser Seite ersetzen.
 
-## 4. Integritätsregeln und Indizes
+## 4. Nachrichten- und Queue-Vertrag
 
-Die wichtigsten Regeln sollen in PostgreSQL und nicht ausschließlich im Anwendungscode erzwungen werden:
+### 4.1 Nachrichtenformat
 
-- Jede Tabelle besitzt einen Primärschlüssel.
-- `user_profile.keycloak_subject`, `user_profile.username` und `user_public_key.fingerprint` sind eindeutig.
-- Pro Raum und Benutzer darf nur eine aktive Mitgliedschaft existieren.
-- Ein Schlüsselumschlag ist pro `(room_id, key_version, recipient_user_id)` eindeutig.
-- `message.message_id` ist eindeutig und dient gleichzeitig als Idempotenzschlüssel.
-- `message.sender_key_id` referenziert genau die öffentliche Schlüsselversion, mit der die Signatur geprüft wurde.
-- `room_type`, Rollen, Schlüsselstatus und Receipt-Status werden durch `CHECK`-Constraints auf erlaubte Werte beschränkt.
-- Das Löschen eines Raums oder Profils erfolgt nicht unkontrolliert über Kaskaden. Die Aufbewahrungs- und Anonymisierungsregeln müssen vor der Implementierung festgelegt werden.
+Der verbindliche Mindestvertrag lautet:
 
-Für die typischen Abfragen sind mindestens folgende Indizes vorgesehen:
+```json
+{
+  "messageId": "uuid-v4",
+  "senderId": "user-123",
+  "targetId": "user-456-or-group-789",
+  "timestamp": 1782129600000,
+  "payload": {
+    "encryptedKey": "base64...",
+    "iv": "base64...",
+    "ciphertext": "base64...",
+    "signature": "base64..."
+  }
+}
+```
+
+| JSON-Feld | Relationale Ablage |
+| --- | --- |
+| `messageId` | `message.message_id`; Idempotenzschlüssel |
+| `senderId` | `message.sender_id` |
+| `targetId` | `message.target_id`; bei privaten Nachrichten Empfänger, bei Gruppennachrichten Gruppe |
+| `timestamp` | `message.client_timestamp_ms`; unverändert als Unix-Millisekundenwert |
+| `payload.encryptedKey` | `message_key_envelope.encrypted_key` für den jeweiligen Empfänger |
+| `payload.iv` | `message.iv` |
+| `payload.ciphertext` | `message.ciphertext` |
+| `payload.signature` | `message.signature` |
+
+Die Signatur bindet mindestens `messageId`, `senderId`, `targetId`, `timestamp`, `encryptedKey`, `iv` und `ciphertext` in einer dokumentierten kanonischen Darstellung. Der Vertrag enthält weder Klartext noch private Schlüssel. Für Gruppen werden die empfängerbezogenen verschlüsselten Nachrichtenschlüssel als mehrere `message_key_envelope`-Datensätze derselben `messageId` normalisiert; die genaue Serialisierung mehrerer Umschläge ist im Protokollvertrag festzulegen, ohne das relationale Modell zu verändern.
+
+### 4.2 RabbitMQ-Vertrag und Queue-Trennung
+
+- Topic-Exchange: `chat_events`
+- Private Nachricht: `msg.private.<empfängerId>`
+- Gruppennachricht: `msg.group.<gruppeId>`
+- Persistenzpfad: permanente `storage.queue`, Binding `msg.#`
+- Zustellpfad: permanente `delivery.queue`, Binding für alle zustellbaren `msg.#`-Ereignisse
+- Persistenz-DLQ: `chat_dlq_storage`
+
+`storage.queue` und `delivery.queue` sind getrennte Consumer-Pfade. Storage Worker und Delivery Service dürfen sich nicht dieselbe Queue teilen, da konkurrierende Consumer einer gemeinsamen Queue eine Nachricht nur an einen der beiden Pfade ausliefern würden.
+
+## 5. Integritätsregeln und Indizes
+
+Die Datenbank erzwingt mindestens folgende Regeln:
+
+- `user_profile.user_id` referenziert `auth.users.id`; das Anwendungsschema speichert keine Passwörter.
+- `user_profile.username` und `user_public_key.fingerprint` sind eindeutig.
+- `user_public_key.purpose` ist auf `key_agreement` und `signing` beschränkt; `status` auf definierte Werte wie `active` und `revoked`.
+- Pro `(room_id, user_id)` darf höchstens eine aktive Mitgliedschaft existieren.
+- `chat_room.room_type` ist auf `private` und `group` beschränkt.
+- `message.message_id` ist eindeutig und dient als Idempotenzschlüssel.
+- `message.sender_signing_key_id` referenziert die Schlüsselversion, mit der das Gateway die Signatur geprüft hat.
+- Pro `(message_id, recipient_user_id)` existiert höchstens ein Nachrichten-Schlüsselumschlag.
+- `system_ack.ack_type` erlaubt ausschließlich `server_ack` und `delivery_ack`.
+- Pro `(message_id, ack_type, recipient_user_id)` existiert höchstens eine Systembestätigung.
+- `message.delete_after` und `system_ack.delete_after` werden beim Insert auf 30 Tage nach dem maßgeblichen Speicherzeitpunkt gesetzt.
+- Nachrichten werden nicht unkontrolliert über Profil- oder Raum-Kaskaden gelöscht. Fachliche Löschung und die 30-Tage-Retention werden über explizite Jobs beziehungsweise Transaktionen umgesetzt.
+
+Mindestens folgende Indizes sind vorgesehen:
 
 ```sql
-CREATE INDEX idx_message_room_history
-    ON message (room_id, stored_seq DESC);
+CREATE UNIQUE INDEX uq_room_member_active
+    ON room_member (room_id, user_id)
+    WHERE left_at IS NULL AND status = 'active';
 
 CREATE INDEX idx_room_member_user
     ON room_member (user_id, room_id);
 
-CREATE INDEX idx_key_envelope_recipient
-    ON room_key_envelope (recipient_user_id, room_id, key_version);
+CREATE INDEX idx_message_room_history
+    ON message (room_id, stored_seq DESC);
 
-CREATE INDEX idx_receipt_recipient_status
-    ON message_receipt (recipient_user_id, status, occurred_at DESC);
+CREATE INDEX idx_message_room_client_order
+    ON message (room_id, client_timestamp_ms, message_id);
+
+CREATE INDEX idx_message_retention
+    ON message (delete_after);
+
+CREATE INDEX idx_envelope_recipient
+    ON message_key_envelope (recipient_user_id, message_id);
+
+CREATE INDEX idx_ack_retention
+    ON system_ack (delete_after);
 ```
 
-Die Historie wird per **Keyset-Pagination** und nicht mit immer größer werdendem `OFFSET` geladen. `stored_seq` ist eine von PostgreSQL vergebene, monotone Persistenzposition und ermöglicht einen stabilen Cursor:
+Die Historie wird per Keyset-Pagination geladen:
 
 ```sql
 SELECT *
@@ -177,131 +254,90 @@ ORDER BY stored_seq DESC
 LIMIT $3;
 ```
 
-`stored_seq` definiert die Reihenfolge der erfolgreichen Speicherung, nicht zwingend die tatsächliche zeitliche Reihenfolge des Tippens oder Sendens. Die fachliche Garantie für Nachrichtenreihenfolge bleibt eine offene Architekturentscheidung. Mehrspaltige B-Tree-Indizes sind besonders wirksam, wenn die führenden Spalten den Abfragebedingungen entsprechen [Q3]. Eine zeitbasierte Partitionierung der großen `message`-Tabelle wird erst eingeführt, wenn Messwerte und Datenvolumen sie rechtfertigen; voreilige Partitionierung erhöht die Komplexität [Q4].
+Das Frontend vereinigt Live- und Historiennachrichten eventual-consistent und sortiert sie pro Raum nach `client_timestamp_ms`; bei identischen Werten dient `message_id` als deterministischer Tie-Breaker. `stored_seq` bleibt ausschließlich der stabile Datenbank-Cursor.
 
-## 5. Persistenzpfad und Idempotenz
+## 6. Persistenz-, Zustell- und Fehlerpfad
 
-Der Speicherpfad einer Nachricht ist wie folgt definiert:
+1. Der Client erzeugt `messageId`, einen Unix-Timestamp in Millisekunden und einen neuen 256-Bit-AES-GCM-Schlüssel, verschlüsselt die Nachricht und erstellt die empfängerbezogenen Schlüsselumschläge.
+2. Das Chat-Gateway prüft Supabase-JWT beziehungsweise WebSocket-Ticket, aktive Mitgliedschaft, Nachrichtenformat und ECDSA-Signatur.
+3. Das Gateway veröffentlicht die akzeptierte Nachricht persistent am Exchange `chat_events` und verwendet Publisher Confirms.
+4. RabbitMQ stellt dasselbe Ereignis unabhängig in `storage.queue` und `delivery.queue` bereit.
+5. Der Storage Worker konsumiert `storage.queue`, normalisiert Nachricht und Schlüsselumschläge und schreibt sie in einer kurzen PostgreSQL-Transaktion.
+6. Ein erneuter Zustellversuch wird über `message_id` idempotent behandelt. Bereits vollständig gespeicherte Nachrichten erzeugen keinen zweiten fachlichen Datensatz.
+7. Erst nach erfolgreichem Commit bestätigt der Storage Worker die RabbitMQ-Nachricht. Danach wird ein `server_ack` erzeugt. Für eine durch `server_ack` bestätigte Persistenz gilt im PoC RPO 0.
+8. Bei einem Datenbank- oder Worker-Fehler erfolgen insgesamt höchstens drei Verarbeitungsversuche. Danach wird die Nachricht nach `chat_dlq_storage` verschoben und dort höchstens sieben Tage aufbewahrt.
+9. Der Delivery Service konsumiert ausschließlich `delivery.queue`, ermittelt `userId -> gatewayId` in Redis und veröffentlicht den Zustellauftrag über den internen Pub/Sub-Kanal des zuständigen Gateways.
+10. Nach erfolgreicher Zustellung an den Empfänger-Client darf ein `delivery_ack` erzeugt werden. Eine Lesebestätigung wird weder erzeugt noch gespeichert.
+11. Ist der Empfänger offline oder fehlt die Gateway-Zuordnung, bleibt die Nachricht in Supabase PostgreSQL verfügbar und wird später über den `stored_seq`-Cursor nachgeladen.
 
-1. Der Client erzeugt eine eindeutige `message_id`, verschlüsselt den Inhalt und signiert mindestens Raum-ID, Nachrichten-ID und Chiffretext.
-2. Das Chat-Gateway validiert Identität, Mitgliedschaft, Signatur und Nachrichtenformat.
-3. Das Gateway veröffentlicht die Nachricht persistent am RabbitMQ-Exchange und verwendet Publisher Confirms. Ein Broker-Confirm bedeutet nur, dass RabbitMQ die Nachricht angenommen hat; er bestätigt noch keine Speicherung in PostgreSQL.
-4. Der Storage Worker konsumiert `storage.queue` mit manuellem Acknowledgement.
-5. Der Worker führt den Insert in einer kurzen Datenbanktransaktion aus. Ein wiederholter Zustellversuch wird durch `message_id` und `INSERT ... ON CONFLICT DO NOTHING` idempotent behandelt.
-6. Erst **nach erfolgreichem Commit** bestätigt der Worker die RabbitMQ-Nachricht mit ACK.
-7. Bei einem nicht behebbaren Datenbank- oder Validierungsfehler verwendet der Worker gemäß aktueller Architektur NACK mit `requeue=false`. Eine konfigurierte Dead-Letter-Exchange leitet die Nachricht in `storage_failed_queue` weiter.
-8. Der Delivery Worker verarbeitet seinen Pfad unabhängig. Ist der Empfänger offline, lädt der Client die fehlenden Nachrichten später anhand von `stored_seq` aus PostgreSQL nach.
+Ein RabbitMQ Publisher Confirm bestätigt nur die Annahme durch den Broker. Es ist kein Datenbank-Commit und darf daher nicht als `server_ack` an den Client weitergegeben werden.
 
-RabbitMQ kann Nachrichten nach Verbindungsabbrüchen erneut zustellen. Die Dokumentation fordert deshalb idempotente Consumer [Q5]. Consumer Acknowledgements, Publisher Confirms und eine Dead-Letter-Exchange reduzieren Datenverlust, schaffen jedoch keine verteilte ACID-Transaktion zwischen RabbitMQ und PostgreSQL [Q5, Q6].
+## 7. Redis-Daten und TTL-Regeln
 
-Da Speicherung und Echtzeit-Zustellung parallel laufen, darf die Benutzeroberfläche eine Nachricht erst nach einer Persistenzbestätigung als dauerhaft gespeichert anzeigen. Andernfalls könnte eine Nachricht bereits zugestellt worden sein, obwohl ihre Speicherung in der DLQ gelandet ist. Das konkrete `message.persisted`-Bestätigungsereignis muss mit dem Nachrichtenprotokoll abgestimmt werden.
+| Schlüssel/Kanal | Inhalt | TTL beziehungsweise Semantik |
+| --- | --- | --- |
+| `ws_ticket:<ticket>` | Benutzer-ID und einmaliger WebSocket-Verbindungsnachweis | Exakt 30 Sekunden; bei erfolgreicher Verwendung sofort atomar lesen und löschen |
+| `presence:<userId>` | aktueller Presence-Status und Ablaufzeit | Kurze operative TTL; durch Heartbeat erneuern; niemals länger als 30 Tage |
+| `gateway_for_user:<userId>` | zuständige Gateway-ID | Operative TTL; bei Verbindung und Heartbeat erneuern; beim Disconnect löschen; niemals länger als 30 Tage |
+| interner Gateway-Pub/Sub-Kanal | flüchtiger Zustellauftrag | Keine Speicherung; At-most-once |
 
-## 6. Konsistenz- und Fehlermodell
+Für gespeicherte Redis-Schlüssel gilt ausnahmslos eine TTL. Die allgemeine Obergrenze von 30 Tagen ersetzt nicht die kürzeren Sicherheits- und Betriebs-TTLs. Nach Ablauf eines Presence- oder Gateway-Schlüssels wird der Benutzer als offline behandelt; die Nachricht bleibt über PostgreSQL nachladbar.
 
-| Bereich | Garantie und Konsequenz |
-|---|---|
-| PostgreSQL-Transaktion | Änderungen wie Raum, erste Mitglieder und Schlüsselumschläge werden gemeinsam committed oder gemeinsam zurückgerollt. Für konkurrierende fachliche Änderungen kann eine höhere Isolation oder explizite Sperre nötig sein [Q2]. |
-| RabbitMQ → Storage Worker | At-least-once-Verarbeitung wird angestrebt; doppelte Zustellungen sind möglich und werden über `message_id` neutralisiert. |
-| Redis Pub/Sub | At-most-once; nur Optimierung der Online-Zustellung, niemals dauerhafte Quelle [Q7]. |
-| Offline-Synchronisation | PostgreSQL ist maßgeblich. Der Client lädt ab seinem letzten `stored_seq`-Cursor nach. |
-| E2EE | Der Server kann Chiffretext und Signatur speichern und weiterleiten, aber den Nachrichteninhalt nicht entschlüsseln. |
+## 8. Löschung, Backups und Wiederherstellung
 
-Die Standard-Isolation `READ COMMITTED` genügt für einfache, idempotente Nachrichten-Inserts. Änderungen mit konkurrierenden Mitgliedschaften oder Schlüsselrotationen müssen als klar begrenzte Transaktion entworfen und bei Serialisierungsfehlern wiederholbar sein. Lange Transaktionen werden vermieden, da sie Sperren, Verbindungspools und Wartungsprozesse belasten.
+### 8.1 Automatisierte Löschung
 
-## 7. Sicherheit und Datenschutz
+Ein mindestens täglich ausgeführter, idempotenter Löschjob entfernt in kleinen Batches:
 
-### Ende-zu-Ende-Verschlüsselung
+1. `system_ack`-Datensätze mit `delete_after <= now()`;
+2. `message_key_envelope`-Datensätze der abgelaufenen Nachrichten;
+3. `message`-Datensätze mit `delete_after <= now()`.
 
-In PostgreSQL werden ausschließlich verschlüsselte Nachrichten gespeichert. Zum gespeicherten Datensatz gehören Chiffretext, Nonce beziehungsweise IV, Authentifizierungs-Tag, Algorithmus-/Protokollversion, Signatur und die Referenz auf den verwendeten öffentlichen Schlüssel. **Nicht gespeichert werden Klartext, private Benutzer-Schlüssel oder unverschlüsselte Raumschlüssel.** Die Speicherung versionierter Schlüsselumschläge erlaubt eine spätere Rotation, ohne geheime Schlüssel auf den Server zu übertragen. Die genaue Kryptografie bleibt Teil der separaten Protokollspezifikation; das Projekt behauptet damit nicht, das vollständige Signal-Protokoll zu implementieren [Q10, Q11].
+Benutzer-, Raum- und Mitgliedschaftsdaten bleiben bis zur fachlichen Konten- beziehungsweise Raumlöschung erhalten. Öffentliche Schlüsselversionen dürfen nicht gelöscht werden, solange noch Nachrichten oder Signaturreferenzen auf sie zeigen. Löschvorgänge müssen protokolliert werden, ohne Nachrichteninhalt, Schlüsselmaterial oder vollständige Tokens in Logs aufzunehmen.
 
-### Trennung von Identitäts- und Anwendungsdaten
+### 8.2 Backups
 
-Keycloak verwaltet Passwörter, Login-Sitzungen und Identity-Provider-Rollen in einer eigenen Datenbank oder mindestens in einem eigenen Schema mit eigenem Datenbankbenutzer. Das Chat-Anwendungsschema speichert nur den OIDC-`sub` als externe Referenz. Der Storage Worker erhält ausschließlich die für Nachrichten benötigten Rechte; Migrationen werden mit einem getrennten Schema-Owner ausgeführt. Datenbankverbindungen, Backups und WAL-Archive müssen zusätzlich transport- beziehungsweise datenträgerverschlüsselt sein.
+Der PoC verwendet die Backups des gewählten Supabase-Managed-Tarifs. Das tatsächlich verfügbare Wiederherstellungsfenster wird im Betrieb dokumentiert und regelmäßig durch einen Restore-Test geprüft. Eine Löschung aus der aktiven Datenbank entfernt Daten nicht rückwirkend aus bereits erstellten Backups; diese verschwinden erst mit Ablauf des tarifabhängigen Backup-Fensters.
 
-### Datenminimierung
+Das lokale Supabase-CLI-Profil dient Entwicklung, Migrationen und Integrationstests. Es ist kein produktives Self-Hosting und ersetzt keine verwalteten Backups.
 
-E2EE schützt den Nachrichteninhalt, nicht automatisch Metadaten wie Teilnehmer, Raumzuordnung, Zeitstempel, IP-Logs oder Aktivitätsmuster. Deshalb werden nur fachlich erforderliche Metadaten gespeichert und Payloads, Tokens sowie Schlüsselmaterial nicht in Anwendungslogs geschrieben. OWASP empfiehlt, sensible Informationen nach Möglichkeit gar nicht erst zu speichern und kryptografische Schlüssel von den verschlüsselten Daten zu trennen [Q11]. Die Grundsätze der Zweckbindung, Datenminimierung und Speicherbegrenzung sowie angemessene Sicherheits- und Wiederherstellungsmaßnahmen müssen in einem Lösch- und Betriebskonzept konkretisiert werden [Q12].
+## 9. Sicherheit, Zugriffstrennung und Migrationen
 
-## 8. Backup, Wiederherstellung und Hochverfügbarkeit
+- Auf allen Anwendungstabellen wird Row Level Security aktiviert, sofern sie über die Supabase Data API erreichbar sind.
+- RLS-Policies verwenden die authentifizierte Supabase-Identität und aktive `room_member`-Datensätze. Ein Benutzer darf nur das eigene Profil, zulässige Raumdaten, für ihn bestimmte Schlüsselumschläge und Nachrichten berechtigter Räume lesen.
+- Der Browser enthält nur den veröffentlichbaren Supabase-Schlüssel, niemals `service_role`- oder andere Secret-Schlüssel.
+- Storage Worker und Delivery Service erhalten getrennte Minimalrechte. Der Storage Worker darf Nachrichten persistieren, der Delivery Service benötigt keinen allgemeinen Schreibzugriff auf fachliche Tabellen.
+- Migrationen laufen mit einer getrennten Owner-Rolle und werden ausschließlich als versionierte SQL-Dateien in Git verwaltet.
+- Logs enthalten keine Klartexte, Passwörter, privaten Schlüssel, vollständigen JWTs oder Base64-Payloads.
+- Verschlüsselte Payloads und dafür vorgesehene Redis-Daten werden at rest geschützt; externe Verbindungen verwenden TLS.
 
-Ein Docker-Volume schützt vor dem normalen Neuerstellen eines Containers, ist aber **kein Backup**. Bei Verlust des Hosts, Fehlbedienung oder Beschädigung des Volumes können sonst alle Daten verloren gehen.
+## 10. Verbindliche Prüfkriterien
 
-Für die Entwicklung genügt ein automatisierter logischer Dump mit verschlüsselter Kopie außerhalb des Docker-Hosts. Für einen produktionsnahen Betrieb sind vorgesehen:
+Die Datenhaltung ist implementierungskonform, wenn folgende Tests reproduzierbar erfolgreich sind:
 
-- regelmäßige PostgreSQL-Basisbackups;
-- kontinuierliche Archivierung der WAL-Dateien für Point-in-Time Recovery;
-- getrennte Sicherung der Anwendungs- und Keycloak-Datenbank;
-- Verschlüsselung der Backups und restriktive Zugriffsrechte;
-- definierte Aufbewahrungsfristen;
-- regelmäßige, dokumentierte Restore-Tests;
-- Überwachung des letzten erfolgreichen Backups und des WAL-Archivs.
+1. `user_profile.user_id` kann nur für eine vorhandene `auth.users.id` angelegt werden; das Anwendungsschema enthält kein Passwortfeld.
+2. Eine gültige Nachricht wird mit ihrem unveränderten `messageId`, `senderId`, `targetId`, Unix-Millisekunden-Timestamp, IV, Ciphertext, Signatur und den empfängerbezogenen Schlüsselumschlägen gespeichert.
+3. Dieselbe RabbitMQ-Nachricht kann mehrfach zugestellt werden, erzeugt aber nur einen `message`-Datensatz und pro Empfänger höchstens einen Schlüsselumschlag.
+4. Der Storage Worker bestätigt `storage.queue` erst nach erfolgreichem Datenbank-Commit; `server_ack` entsteht erst danach.
+5. Nach drei fehlgeschlagenen Persistenzversuchen liegt die Nachricht in `chat_dlq_storage`; nach spätestens sieben Tagen wird sie gelöscht oder kontrolliert exportiert.
+6. Der Delivery Service verarbeitet `delivery.queue` unabhängig vom Storage Worker. Ein Ausfall des Live-Pfads verhindert nicht die spätere Offline-Synchronisation.
+7. Ein WebSocket-Ticket ist genau einmal und höchstens 30 Sekunden verwendbar.
+8. Nach Ablauf der Presence- oder Gateway-TTL wird ein Benutzer als offline behandelt; die Chat-Historie bleibt in PostgreSQL verfügbar.
+9. Es werden ausschließlich `server_ack` und `delivery_ack` akzeptiert. Ein `read_ack` verletzt den Datenbank- und Event-Vertrag.
+10. Der tägliche Löschjob entfernt Nachrichten, Schlüsselumschläge und Systembestätigungen nach 30 Tagen, nicht aber weiterhin benötigte Profil-, Raum-, Mitgliedschafts- oder Public-Key-Daten.
+11. Nicht berechtigte Benutzer können weder Raumhistorie noch fremde Schlüsselumschläge abrufen.
+12. Datenbank, Broker, Redis und Logs enthalten keinen Klartext, kein Passwort, keinen privaten E2EE-Schlüssel und keinen unverschlüsselten AES-Schlüssel.
+13. Ein Restore innerhalb des verfügbaren Supabase-Backup-Fensters stellt die fachlich erforderlichen Raum- und verschlüsselten Nachrichtendaten wieder her.
 
-PostgreSQL beschreibt SQL-Dumps, Dateisystem-Backups und kontinuierliche Archivierung als unterschiedliche Sicherungsstrategien. WAL-Archivierung ermöglicht die Wiederherstellung auf einen bestimmten Zeitpunkt [Q13, Q14]. Vor dem Betrieb müssen RPO (maximal akzeptabler Datenverlust) und RTO (maximal akzeptable Wiederherstellungszeit) festgelegt werden.
+## 11. Quellen
 
-Die aktuelle Compose-Umgebung besitzt je **eine** PostgreSQL-, Redis- und RabbitMQ-Instanz. Volumes und automatische Neustarts erhöhen die Wiederanlauffähigkeit, beseitigen aber keine Single Points of Failure. Echte Hochverfügbarkeit benötigt später Replikation, automatisches Failover, mehrere Broker-/Keycloak-Instanzen und Backups außerhalb des Hosts. Diese Erweiterung darf erst nach Last- und Ausfalltests erfolgen.
-
-## 9. Migrationen und Betrieb
-
-Das Schema wird ausschließlich durch versionierte SQL-Migrationen verändert. Migrationen werden in Git gespeichert, in CI gegen eine leere sowie eine aktualisierte Testdatenbank geprüft und genau einmal vor dem Start inkompatibler Services ausgeführt. Automatische Schema-Synchronisation aus ORM-Modellen ist in Produktion nicht vorgesehen.
-
-Wichtige Betriebsmetriken sind:
-
-- Datenbankverbindungen und Auslastung des Connection Pools;
-- Transaktions- und Abfragezeiten;
-- Größe und Wachstum der `message`-Tabelle und ihrer Indizes;
-- Anzahl wartender Nachrichten in `storage.queue` und `storage_failed_queue`;
-- Rate von NACKs, Redeliveries und Idempotenzkonflikten;
-- Alter des letzten erfolgreichen Backups und Ergebnis des letzten Restore-Tests;
-- Redis-Speicher, abgelaufene Presence-Schlüssel und Pub/Sub-Fehler.
-
-## 10. Prüfkriterien
-
-Die Datenhaltung gilt für den Projektumfang als funktionsfähig, wenn folgende Tests reproduzierbar erfolgreich sind:
-
-1. Eine gespeicherte verschlüsselte Nachricht ist nach Neustart aller Anwendungscontainer weiterhin abrufbar.
-2. Dieselbe RabbitMQ-Nachricht kann zweimal zugestellt werden, erzeugt aber nur einen `message`-Datensatz.
-3. Ein ACK erfolgt erst nach dem Datenbank-Commit.
-4. Ein erzwungener Datenbankfehler erzeugt einen nachvollziehbaren Eintrag in `storage_failed_queue` und keine falsche Persistenzbestätigung.
-5. Ein offline geschalteter Client kann verpasste Nachrichten anhand seines Cursors vollständig nachladen.
-6. Ein nicht berechtigter Benutzer kann weder Raumhistorie noch Schlüsselumschläge abrufen.
-7. In Datenbank, Broker und Logs sind kein Klartext, kein Passwort und kein privater E2EE-Schlüssel auffindbar.
-8. Ein Backup kann in einer leeren Umgebung wiederhergestellt und fachlich geprüft werden.
-
-## 11. Offene Entscheidungen
-
-Vor der Implementierung müssen folgende Punkte teamweit festgelegt und anschließend auch in Systemarchitektur, Dockerumgebung, Anforderungsanalyse und Testkonzept harmonisiert werden:
-
-- endgültige Bestätigung von Keycloak/OIDC anstelle des älteren eigenen Auth-Service-/Redis-Session-Modells;
-- konkretes E2EE-Protokoll, Schlüsselbindung, Schlüsselrotation und Wiederherstellung bei Geräteverlust;
-- fachliche Garantie für Nachrichtenreihenfolge;
-- begrenzte Retry-Strategie vor der Dead-Letter-Queue und Prozess zur DLQ-Wiederverarbeitung;
-- Bedeutung und Aufbewahrung von Zustell- und Lesebestätigungen;
-- Löschung, Anonymisierung und Aufbewahrungsdauer von Profilen, Metadaten und Chiffretexten;
-- RPO, RTO und Zielverfügbarkeit;
-- Zeitpunkt, ab dem Replikation oder Partitionierung tatsächlich erforderlich ist.
-
-## Literatur
-
-- **[L1]** M. Kleppmann und C. Riccomini, *Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems*, 2. Aufl., O'Reilly Media, 2026. <https://www.oreilly.com/library/view/designing-data-intensive-applications/9781098119058/>
-- **[L2]** P. T. Eugster, P. A. Felber, R. Guerraoui und A.-M. Kermarrec, „The Many Faces of Publish/Subscribe“, *ACM Computing Surveys*, Bd. 35, Nr. 2, S. 114–131, 2003. <https://doi.org/10.1145/857076.857078>
-- **[L3]** E. A. Brewer, „CAP Twelve Years Later: How the Rules Have Changed“, *Computer*, Bd. 45, Nr. 2, S. 23–29, 2012. <https://doi.org/10.1109/MC.2012.37>
-- **[L4]** M. Marlinspike und T. Perrin, *The X3DH Key Agreement Protocol*, Revision 1, 2016. <https://signal.org/docs/specifications/x3dh/>
-
-## Technische Quellen und weiterführende Ressourcen
-
-- **[Q1]** PostgreSQL Global Development Group, *Constraints*, PostgreSQL 18. <https://www.postgresql.org/docs/18/ddl-constraints.html>
-- **[Q2]** PostgreSQL Global Development Group, *Transaction Isolation*, PostgreSQL 18. <https://www.postgresql.org/docs/18/transaction-iso.html>
-- **[Q3]** PostgreSQL Global Development Group, *Multicolumn Indexes*, PostgreSQL 18. <https://www.postgresql.org/docs/18/indexes-multicolumn.html>
-- **[Q4]** PostgreSQL Global Development Group, *Table Partitioning*, PostgreSQL 18. <https://www.postgresql.org/docs/18/ddl-partitioning.html>
-- **[Q5]** RabbitMQ, *Consumer Acknowledgements and Publisher Confirms*. <https://www.rabbitmq.com/docs/confirms>
-- **[Q6]** RabbitMQ, *Dead Letter Exchanges*. <https://www.rabbitmq.com/docs/dlx>
-- **[Q7]** Redis, *Redis Pub/Sub – Delivery Semantics*. <https://redis.io/docs/latest/develop/pubsub/>
-- **[Q8]** Redis, *Redis Persistence*. <https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/>
-- **[Q9]** Keycloak, *Configuring the Database*. <https://www.keycloak.org/server/db>
-- **[Q10]** Signal, *The X3DH Key Agreement Protocol*. <https://signal.org/docs/specifications/x3dh/>
-- **[Q11]** OWASP, *Cryptographic Storage Cheat Sheet*. <https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html>
-- **[Q12]** Europäische Union, *Verordnung (EU) 2016/679*, insbesondere Art. 5 und Art. 32. <https://eur-lex.europa.eu/eli/reg/2016/679/oj>
-- **[Q13]** PostgreSQL Global Development Group, *Backup and Restore*, PostgreSQL 18. <https://www.postgresql.org/docs/18/backup.html>
-- **[Q14]** PostgreSQL Global Development Group, *Continuous Archiving and Point-in-Time Recovery*, PostgreSQL 18. <https://www.postgresql.org/docs/18/continuous-archiving.html>
-
-Alle Onlinequellen wurden zuletzt am 22. Juli 2026 abgerufen.
+- [Finalisierte Anforderungsanalyse](Anforderungsanalyse), insbesondere FA-03 bis FA-11 sowie Abschnitte 5 und 9.
+- [Supabase Auth Architecture](https://supabase.com/docs/guides/auth/architecture)
+- [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups)
+- [PostgreSQL Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
+- [PostgreSQL Multicolumn Indexes](https://www.postgresql.org/docs/current/indexes-multicolumn.html)
+- [RabbitMQ Consumer Acknowledgements and Publisher Confirms](https://www.rabbitmq.com/docs/confirms)
+- [RabbitMQ Dead Letter Exchanges](https://www.rabbitmq.com/docs/dlx)
+- [Redis Pub/Sub Delivery Semantics](https://redis.io/docs/latest/develop/pubsub/)
+- [OWASP Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)
