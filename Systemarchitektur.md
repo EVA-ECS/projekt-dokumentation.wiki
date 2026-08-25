@@ -104,6 +104,7 @@ Durch diese Architektur ist das System vollständig horizontal skalierbar. Fäng
 
 ---
 
+
 ## Literaturverzeichnis
 
 T. Melo, A. Barros et. al. 2021, 'An end-to-end cryptography based real-time chat', *IEEE Xplore / International Conference on Communication Systems*, Dok.-Nr. 9476399.
