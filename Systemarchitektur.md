@@ -7,13 +7,12 @@ Das System basiert auf einer modular aufgebauten Microservices-Architektur, um h
 
 1. **Frontend (Web/Mobile App)**: Stellt die Benutzeroberfläche (UI) bereit, verwaltet lokal das asymmetrische Schlüsselpaar (Public/Private Key) des Nutzers im sicheren Speicher des Endgeräts und initiiert eine persistente WebSocket-Verbindung für den bidirektionalen Echtzeit-Datenaustausch.
 2. **Chat-Gateway (API & WebSocket Gateway)**: Fungiert als zentraler Einstiegspunkt (Reverse Proxy, implementiert mit Traefik). Es übernimmt das Routing von HTTP-Anfragen (wie Login-Prozesse oder Nutzersuchen) und hält die aktiven WebSocket-Verbindungen der Clients.
-3. **Auth Service**: Verantwortlich für die initiale Authentifizierung (Verifikation von Benutzernamen und Passwort) sowie das nachgelagerte Session-Management.
-4. **Session Store (Redis)**: Ein In-Memory-Datenspeicher, der für ein hochperformantes, zustandsbehaftetes Session-Management eingesetzt wird.
-5. **User & Directory Service**: Verwaltet die Benutzer-Metadaten, ermöglicht die globale Suche nach registrierten Benutzernamen und dient als Verzeichnis für die Verteilung der öffentlichen Schlüssel (Public Keys).
-6. **Group & Room Service**: Verwaltet die logischen Strukturen, Berechtigungen und Metadaten von Einzel- sowie Gruppenchats (inklusive Raum-Metadaten und Schlüsselverteilung).
-7. **Message Broker (RabbitMQ)**: Entkoppelt den physischen Nachrichtenempfang von der persistenten Speicherung und der finalen Auslieferung, um Datenverluste bei Lastspitzen zu verhindern.
-8. **Storage Service (Persistence)**: Ein eigenständiger Worker-Service, welcher Nachrichten aus der dedizierten RabbitMQ-Warteschlange konsumiert und diese dauerhaft in das Datenbanksystem überführt.
-9. **Datenbank (PostgreSQL / MongoDB)**: Gewährleistet die relationale oder dokumentenbasierte Speicherung von Nutzerstammdaten, Chatraum-Konfigurationen und der historischen Chat-Historie.
+3. **Session Store (Redis)**: Ein In-Memory-Datenspeicher, der für ein hochperformantes, zustandsbehaftetes Session-Management eingesetzt wird.
+4. **User & Directory Service**: Verwaltet die Benutzer-Metadaten, ermöglicht die globale Suche nach registrierten Benutzernamen und dient als Verzeichnis für die Verteilung der öffentlichen Schlüssel (Public Keys).
+5. **Group & Room Service**: Verwaltet die logischen Strukturen, Berechtigungen und Metadaten von Einzel- sowie Gruppenchats (inklusive Raum-Metadaten und Schlüsselverteilung).
+6. **Message Broker (RabbitMQ)**: Entkoppelt den physischen Nachrichtenempfang von der persistenten Speicherung und der finalen Auslieferung, um Datenverluste bei Lastspitzen zu verhindern.
+7. **Storage Service (Persistence)**: Ein eigenständiger Worker-Service, welcher Nachrichten aus der dedizierten RabbitMQ-Warteschlange konsumiert und diese dauerhaft in das Datenbanksystem überführt.
+8. **Datenbank (Supabase)**: Gewährleistet die relationale oder dokumentenbasierte Speicherung von Nutzerstammdaten, Chatraum-Konfigurationen und der historischen Chat-Historie.
 
 ## 2. Authentifizierung, Session- & Präsenzmanagement
 
