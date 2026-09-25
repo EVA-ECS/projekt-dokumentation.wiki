@@ -1,205 +1,128 @@
-# Dokumentation der Container-Infrastruktur
+# Dockerumgebung
 
+## 1. Ziel
 
-Diese Dokumentation beschreibt die virtualisierte Laufzeitumgebung des E2EE-Chat-Systems. Die Architektur ist sprachenagnostisch entworfen und nutzt Docker Compose für die lokale Entwicklung sowie als Basis für spätere Orchestrierungs-Plattformen (z. B. Kubernetes oder Docker Swarm).
+Die Docker-Umgebung startet die zentralen Infrastruktur- und Anwendungsdienste gemeinsam.
 
-## Grundprinzipien der Umgebung
-Jeder eigene Entwickelte Service wir in einem seperatem Container gekapselt. Welches Basis-Image später in den jeweiligen `Dockerfiles` verwendet wird, ist für die Gesamtsarchitektur irrelevant.
-Alle selbst geschriebenen Container sind zustandslos. Die können jederzeit zerstört und neu gestartet werden. Persistenz wird ausschließlich in den davor vorgesehnen Infrastruktur-Containern verwaltet.
-Sämtliche Konfigurationen werden über Umgebungsvariablen in den Container injeziert.
+Enthalten sind aktuell:
 
-## Netzwerktopologie
-Um die Angriffsfläche zu minimieren, wird das System in isolierte virtuelle Netzwerke unterteilt.
-Nicht jeder Container darf mit dem anderen Kommunizieren.
+- Traefik
+- Redis
+- RabbitMQ
+- Chat-Gateway
+- UserService
+- Frontend
+- Storage-Service
+- Delivery-Service
 
-| Netzwerkname 	| Type 	| Beschreibung 	|
-|--------------	|------	|--------------	|
-| `public-net`  | Bridge     	| Nur Gateway und optional das Frontend.|
-| `internal-net` | Bridge     	| Kommunikation zwischen Gateway und Services.|
-| `data-net` | Bridge     	| Streng isoliert. Nur RabbitMQ, Redis, Datenbank. Nur Services mit r/w haben zugriff.|
+## 2. Ports
 
-## Infrastruktur-Services
+| Port Host | Dienst | Bedeutung |
+|---|---|---|
+| 80 | Traefik | externer API-Einstieg |
+| 8080 | Traefik | Dashboard |
+| 8081 | Frontend | Weboberfläche |
+| 8082 | Gateway | direkter Entwicklungszugriff |
+| 15672 | RabbitMQ | Management UI |
 
-Diese Container basieren auf offiziellen, fertigen Images, da sie unabhängig von späteren Programmiersprachen-Wahl existieren.
+## 3. Netzwerke
 
-- RabbitMQ als `Message Broker`
-  - Image: `rabbitmq:management-alpine`
-  - Volumes: Bind-Mount für persistente Queues (`rabbitmq_data`).
-  - Ports: Intern `5672` (AMQP), intern `15672` (Management UI - optional lokal nach außen gemappt).
+### `public-net`
 
-- Redis als `Session Store`
-  - Image: `redis:trixie`
-  - Argumente: Start mit --appendonly yes für rudimentäre Persistenz bei Neustarts.
-  - Volumes: `redis_data`.
+Verbindet Komponenten, die über Traefik oder untereinander auf Anwendungsebene kommunizieren müssen.
 
-- Datenbank als persistenter Speicher
-  - Image: `postgres:18.4`
-  - Volumes: `db_data`.
+### `data-net`
 
+Internes Netzwerk für Redis, RabbitMQ und Backend-Services. Es ist als `internal: true` definiert.
 
-## Applikations-Service
-Für diese Services müssen später in den jeweiligen Ordnern in dem Repository eigene Dockerfile-Dateien geschrieben werden. In der `docker-compose.yml` werden sie abstrakt über Build-Kontexte eingebunden.
+### `rabbitmq-management-net`
 
-- `chat-gateway`: Der einzige Service, der Ports nach außen öffnet (z. B. `8080`). Agiert im `public-net` und `internal-net`.
-- auth-service: Benötigt Zugriff auf das `internal-net` (für Anfragen vom Gateway) und das `data-net` (um Sessions in Redis und User in der DB zu prüfen).
-- `user-service` & `room-service`: Benötigen `internal-net` und `data-net` (nur DB).
-- `storage-service` & `delivery-service`: Dies sind asynchrone Worker. Sie benötigen keine offenen Ports, da sie keine HTTP-Requests entgegennehmen. Sie sind nur mit dem `data-net` verbunden, um auf RabbitMQ und die Datenbank/Gateway-Routen zuzugreifen.
+Separates Netzwerk für den RabbitMQ-Managementzugriff.
 
+## 4. Volumes
 
-```docker-compose.yml
-version: '3.8'
+- `redis_data`
+- `rabbitmq_data`
 
-services:
-  database:
-    image: postgres:18.4
-    restart: always
-    environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
-      POSTGRES_DB: ${DB_NAME}
-    volumes:
-      - db_data:/var/lib/postgresql/data
-    networks:
-      - data-net
+Damit bleiben Laufzeitdaten der Infrastruktur auch nach Container-Neustarts erhalten.
 
-  redis:
-    image: redis:7-alpine
-    command: redis-server --appendonly yes
-    restart: always
-    volumes:
-      - redis_data:/data
-    networks:
-      - data-net
+## 5. Healthchecks
 
-  rabbitmq:
-    image: rabbitmq:management-alpine
-    restart: always
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RMQ_USER}
-      RABBITMQ_DEFAULT_PASS: ${RMQ_PASS}
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    networks:
-      - data-net
-    ports:
-      - "15672:15672"
+Healthchecks werden unter anderem für folgende Dienste verwendet:
 
-  chat-gateway:
-    build:
-      context: ./services/gateway # Je nach dir Struktur
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    ports:
-      - "8080:8080"
-    environment:
-      - AUTH_SERVICE_URL=http://auth-service:3000
-      - RABBITMQ_URL=amqp://${RMQ_USER}:${RMQ_PASS}@rabbitmq:5672
-    networks:
-      - public-net
-      - internal-net
-    depends_on:
-      - auth-service
-      - rabbitmq
+- Traefik: Ping
+- Redis: `redis-cli ping`
+- RabbitMQ: `rabbitmq-diagnostics -q ping`
+- Gateway: `GET /health`
+- UserService: `GET /health`
+- Frontend: HTTP-Abfrage auf `/`
 
-  auth-service:
-    build:
-      context: ./services/auth # Je nach dir Struktur
-    restart: unless-stopped
-    environment:
-      - DB_HOST=database
-      - REDIS_HOST=redis
-    networks:
-      - internal-net
-      - data-net
-    depends_on:
-      - database
-      - redis
+Docker Compose verwendet diese Zustände auch für `depends_on`.
 
-  user-directory:
-    build:
-      context: ./services/user # Je nach dir Struktur
-    restart: unless-stopped
-    networks:
-      - internal-net
-      - data-net
+## 6. Start
 
-  storage-worker:
-    build:
-      context: ./services/storage # Je nach dir Struktur
-    restart: unless-stopped
-    environment:
-      - DB_HOST=database
-      - RABBITMQ_URL=amqp://${RMQ_USER}:${RMQ_PASS}@rabbitmq:5672
-    networks:
-      - data-net
-    depends_on:
-      - rabbitmq
-      - database
+Aus dem Docker-Repository:
 
-  delivery-worker:
-    build:
-      context: ./services/delivery # Je nach dir Struktur
-    restart: unless-stopped
-    environment:
-      - RABBITMQ_URL=amqp://${RMQ_USER}:${RMQ_PASS}@rabbitmq:5672
-      - GATEWAY_INTERNAL_URL=http://chat-gateway:8080
-    networks:
-      - internal-net
-      - data-net
-    depends_on:
-      - rabbitmq
-
-networks:
-  public-net:
-    driver: bridge
-  internal-net:
-    driver: bridge
-    internal: true
-  data-net:
-    driver: bridge
-    internal: true
-
-volumes:
-  db_data:
-  redis_data:
-  rabbitmq_data:
+```bash
+docker compose up --build
 ```
 
-Um Images klein zu halten, wird in der Dockerfile ein Multistage build (`build` und `prod`) genutzt.
+Hintergrundmodus:
 
-## Dockerfile Template
+```bash
+docker compose up -d --build
+```
 
-```dockerfile
-# STAGE 1
-# Verwendung eines vollwertigen Images mit allen nötigen Compilern/Tools
-FROM <LANGUAGE_SDK_IMAGE>:<VERSION> AS builder
+Status prüfen:
 
-# Arbeitsverzeichnis im Container festlegen
-WORKDIR /app
+```bash
+docker compose ps
+```
 
-# Schritt 1: Nur Konfigurationsdateien für Abhängigkeiten kopieren 
-COPY <DEPENDENCY_CONFIG_FILE> ./ 
-RUN <INSTALL_DEPENDENCIES_COMMAND>
+Logs:
 
-# Schritt 2: Den restlichen Quellcode kopieren
-COPY . .
+```bash
+docker compose logs -f
+```
 
-# Schritt 3: Quellcode kompilieren oder transpilieren
-RUN <BUILD_COMMAND>
+Einzelnen Dienst neu bauen:
 
-# Stage 2
-# Verwendung eines extrem schlanken Images
-FROM <MINIMAL_RUNTIME_IMAGE>:<VERSION>
+```bash
+docker compose build chat-gateway
+docker compose up -d chat-gateway
+```
 
-WORKDIR /app
+## 7. Erforderliche Umgebungsvariablen
 
-# Nur die fertigen Artefakte aus der 'builder'-Stage kopieren
-# Compiler und Quellcode bleiben in der Build-Stage zurück
-COPY --from=builder /app/<BUILD_ARTIFACT> ./
+Beispiel ohne echte Secrets:
 
-# (Optional) Port-Deklaration zur Dokumentation (z. B. für das Gateway)
-# EXPOSE <PORT>
+```env
+SUPABASE_URL=https://svjwdxhozkulzgxxyzce.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+SUPABASE_SECRET_KEY=<server-side-secret>
+GITHUB_USER=<github-user>
+GITHUB_TOKEN=<github-token>
+RMQ_USER=admin
+RMQ_PASS=<local-password>
+```
 
-# Definieren des Startbefehls für den Microservice
-CMD ["<RUN_ARTIFACT_COMMAND>"]
+`SUPABASE_SECRET_KEY` und `GITHUB_TOKEN` dürfen nicht committed werden.
+
+## 8. Build-Kontext
+
+Einige Backendprojekte referenzieren das gemeinsame `Contracts`-Projekt. Deshalb ist bei Gateway bzw. Delivery der Build-Kontext größer als nur der einzelne Serviceordner.
+
+Der Storage-Service verwendet derzeit das NuGet-Paket `EVA_ECS.Chat.Contracts` in Version `1.0.1`.
+
+## 9. Typische Prüfungen
+
+```bash
+curl http://localhost:8082/health
+curl http://localhost/health
+```
+
+Swagger im Development-Modus:
+
+```text
+http://localhost:8082/swagger
 ```

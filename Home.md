@@ -1,40 +1,97 @@
-# Echtzeit-Chat-System
+# EVA – Verteiltes Echtzeit-Chat-System
 
-Willkommen im Projekt-Wiki!
+## Überblick
 
-Dieses Wiki dokumentiert die Planung, Konzeption, Entwicklung und Umsetzung unseres Projekts zur Entwicklung eines **ausfallsicheren und skalierbaren Echtzeit-Chat-Systems**. Es dient als zentrale Dokumentation für die verwendeten Technologien, Architekturentscheidungen, Anforderungen sowie den Entwicklungs- und Testprozess.
+EVA ist ein verteiltes Echtzeit-Chat-System mit Ende-zu-Ende-Verschlüsselung, JWT-basierter Authentifizierung, persistenter Nachrichtenhaltung und horizontal skalierbarer Backend-Architektur.
 
-## Projektziel
+Das System ist in mehrere klar abgegrenzte Komponenten aufgeteilt. Clients kommunizieren ausschließlich mit dem Gateway. Nachrichten werden vom Gateway als Events über RabbitMQ veröffentlicht. Der Storage-Service persistiert sie in Supabase/PostgreSQL, während der Delivery-Service die Live-Zustellung über Redis an das zuständige Gateway organisiert. Das Frontend entschlüsselt Nachrichten ausschließlich auf dem Endgerät.
 
-Ziel dieses Projekts ist die Entwicklung eines ausfallsicheren und skalierbaren Echtzeit-Chat-Systems. Herkömmliche Client-Server-Architekturen besitzen häufig einen zentralen Server, der sowohl einen Engpass als auch einen **Single Point of Failure** darstellt. Fällt dieser Server aus, ist das gesamte System nicht mehr verfügbar.
+## Projektziele
 
-Um dieses Problem zu lösen, wird das Chat-System als **verteiltes Netzwerk mehrerer identischer Serverinstanzen (Knoten)** realisiert. Die Synchronisation des Systemzustands und der Chat-Nachrichten zwischen den einzelnen Instanzen erfolgt mithilfe des **Publish-Subscribe-Musters** über einen zentralen Message Broker (z. B. Redis, RabbitMQ).
+- Echtzeitkommunikation über WebSockets
+- Ende-zu-Ende-Verschlüsselung privater Nachrichten
+- Sichere Authentifizierung über Supabase Auth und JWT
+- Entkopplung der Backend-Komponenten durch RabbitMQ
+- Persistente Nachrichtenhaltung in Supabase/PostgreSQL
+- Presence- und Routing-Informationen über Redis
+- Containerisierter Betrieb mit Docker Compose
+- Reverse Proxy und Routing über Traefik und YARP
+- Gute Testbarkeit durch Unit-, Integrations- und End-to-End-Tests
+- Erweiterbarkeit für mehrere Gateway-Instanzen
 
-Die Clients verbinden sich über **WebSockets** mit einer beliebigen Serverinstanz und können unabhängig davon in Echtzeit mit allen anderen verbundenen Clients kommunizieren. Dadurch wird eine hohe Verfügbarkeit, bessere Lastverteilung und eine einfache horizontale Skalierbarkeit des Systems erreicht.
+## Systemkomponenten
 
+| Komponente | Aufgabe | Technologie |
+|---|---|---|
+| Frontend | Anmeldung, Nutzerliste, Chat-UI, E2EE, WebSocket-Verbindung | Expo 57, React Native, TypeScript |
+| Chat-Gateway | Einstiegspunkt, JWT-Prüfung, WebSocket, Publish, History | ASP.NET Core / .NET 8 |
+| UserService | Registrierung, Login, Logout, Nutzerverzeichnis, Public Keys | ASP.NET Core / .NET 8 |
+| RabbitMQ | Event Broker für Chat-Nachrichten | RabbitMQ |
+| Storage-Service | Persistiert Chat-Events und erzeugt private Räume | .NET Worker / .NET 8 |
+| Delivery-Service | Live-Routing der Nachrichten zum Gateway | .NET Worker / .NET 8 |
+| Redis | Presence, Gateway-Routing, Pub/Sub | Redis 7 |
+| Supabase | Authentifizierung und PostgreSQL-Datenhaltung | Supabase |
+| Traefik | Externer Reverse Proxy | Traefik 3.7.1 |
 
-## Inhaltsverzeichnis
+## Aktueller Nachrichtenfluss
+
+```mermaid
+sequenceDiagram
+    participant C1 as Client A
+    participant G as Gateway
+    participant R as RabbitMQ
+    participant S as Storage-Service
+    participant DB as Supabase/PostgreSQL
+    participant D as Delivery-Service
+    participant Redis
+    participant C2 as Client B
+
+    C1->>C1: Nachricht clientseitig verschlüsseln
+    C1->>G: WebSocket chat.message.send
+    G->>G: JWT + Payload prüfen
+    G->>R: ChatMessageEvent publish
+    G-->>C1: status=published
+    R->>S: Event konsumieren
+    S->>DB: privaten Raum ermitteln + Nachricht speichern
+    S->>R: Event an delivery_queue
+    R->>D: Zustellevent
+    D->>Redis: Ziel-Gateway bestimmen + Nachricht publishen
+    Redis->>G: gateway:delivery
+    G->>C2: WebSocket Event
+    C2->>C2: Nachricht lokal entschlüsseln
+```
+
+`published` bestätigt nur, dass das Gateway das Event erfolgreich an RabbitMQ übergeben hat. Es bestätigt noch nicht, dass die Nachricht bereits gespeichert oder auf dem Empfängergerät angezeigt wurde.
+
+## Wiki-Inhalt
+
 - [Stakeholder](Stakeholder)
-- [Technologien und Programmiersprachen](Technologien-und-programmiersprachen)
 - [Anforderungsanalyse](Anforderungsanalyse)
-- [UML- und Anforderungsdiagramme](UML‐-und-Anforderungsdiagramme)
+- [Technologien und Programmiersprachen](Technologien-und-Programmiersprachen)
 - [Systemarchitektur](Systemarchitektur)
+- [API und Kommunikation](API-und-Kommunikation)
+- [Sicherheit und E2EE](Sicherheit-und-E2EE)
 - [Datenhaltung](Datenhaltung)
-- [Use-Case-Diagramm](Use‐Case‐Diagramm)
-- [Testkonzept](Testkonzept)
 - [Dockerumgebung](Dockerumgebung)
+- [Testkonzept](Testkonzept)
+- [UML und Anforderungsdiagramme](UML-und-Anforderungsdiagramme)
+- [Use-Case-Diagramm](Use-Case-Diagramm)
+- [Probleme bei der Umsetzung](Probleme-bei-der-Umsetzung)
+- [Zugänge und Konfiguration](Zugaenge-und-Konfiguration)
 - [Quellen](Quellen)
 
-# Aufgabenverteilung
+## Repositories
 
-| Thema | Bearbeiter |
-|--------|------------|
-| Stakeholder | Linda |
-| Technologien und Programmiersprachen | Linda |
-| Anforderungsanalyse | Siar |
-| UML- und Anforderungsdiagramme | Siar |
-| Systemarchitektur & Datenflüsse | Robin |
-| Datenhaltung | Zein |
-| Use-Case-Diagramm | Niklas |
-| Testkonzept (≥80 % Coverage, TDD) | Robin |
-| Dockerumgebung | Robin |
+Das Projekt ist auf mehrere Repositories aufgeteilt:
+
+- `Frontend`
+- `Gateway`
+- `UserService`
+- `Storage-Service`
+- `Delivery-Service`
+- `Docker`
+- `projekt-dokumentation`
+
+## Wichtiger Sicherheitsgrundsatz
+
+Zugangsdaten, Supabase-Secret-Keys, GitHub-Tokens und Passwörter gehören niemals in das öffentliche Wiki oder in Git. Im Wiki werden nur Variablennamen und Konfigurationsbeispiele ohne echte Secrets dokumentiert.

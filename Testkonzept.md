@@ -1,74 +1,100 @@
-# Testkonzept und Qualitätssicherung
+# Testkonzept
 
-Um die Zuverlässigkeit, Sicherheit und Skalierbarkeit des verteilten E2EE-Chat-Systems zu gewährleisten, wird eine mehrstufige Teststrategie angewendet. Diese orientiert sich am Modell der klassischen Testpyramide (vgl. Vocke 2018) und kombiniert automatisierte Testverfahren auf unterschiedlichen Abstraktionsebenen. 
+## 1. Ziel
 
-Ein zentrales Qualitätsziel der Entwicklung ist das Erreichen einer **Testabdeckung (Test Coverage) von $\ge$ 80 %** über die gesamte Codebasis der Microservices.
+Das Testkonzept deckt kritische Funktionen auf mehreren Ebenen ab. Besonders wichtig sind Authentifizierung, Nachrichtenfluss, Persistenz, Routing und E2EE.
 
-## 1. Testabdeckung
-Die Metrik der Testabdeckung dient als quantitativer Indikator für die Qualitätssicherung. Anvisiert wird eine *Statement-* und *Branch-Coverage* (Zweigabdeckung) von mindestens 80 %. 
-* **Warum 80 %?** Dieser Wert stellt in der Praxis einen optimalen Kompromiss dar (vgl. Fowler 2012). Er erzwingt die Abdeckung aller geschäftskritischen Logiken (Kryptographie, Authentifizierung, Routing) und Fehlerpfade (Exception Handling), ohne dass exponentiell steigender Aufwand für triviale Getter/Setter oder Boilerplate-Code entsteht.
-* **Messung:** Die Messung erfolgt automatisiert innerhalb der CI/CD-Pipeline (Continuous Integration). Code-Commits, die die Abdeckung unter diesen Schwellenwert senken, werden vom System (z. B. via SonarQube oder sprachspezifischen Tools wie Istanbul/Jest, JaCoCo, coverage.py) abgelehnt.
+## 2. Frontend
 
----
+Im Frontend existieren:
 
-## 2. Die Test-Ebenen
+- TypeScript-Typechecks
+- Linting
+- funktionale Tests
+- Playwright-End-to-End-Tests
 
-Das System wird auf drei isolierten Ebenen getestet:
+Befehle:
 
-### 2.1 Unit-Tests
-Auf dieser Ebene werden isolierte Funktionen und Klassen unabhängig vom restlichen System getestet. Externe Abhängigkeiten (Datenbanken, RabbitMQ) werden durch **Mocks** oder **Stubs** simuliert.
-* **Fokus:** Validierungslogik, Passwort-Hashing, JWT-freie Session-Generierung.
-* **Kryptographie-Fokus:** Die mathematischen Ver- und Entschlüsselungsfunktionen sowie die Signatur-Generierung/Prüfung werden intensiv mit Unit-Tests validiert. Hierbei wird das Prinzip des *Negative Testing* angewendet: Es wird explizit getestet, ob das System bei einer manipulierten digitalen Signatur oder einem falschen Public Key den Zugriff wie erwartet strikt verweigert.
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:e2e
+```
 
-### 2.2 Integrationstests
-Da die Microservice-Architektur stark von externen Diensten (Redis, RabbitMQ, Datenbank) abhängt, müssen die Schnittstellen zwischen dem Code und diesen Infrastruktur-Komponenten getestet werden.
-* **Methodik (Testcontainers):** Statt Mocks zu verwenden, wird für die Integrationstests das Framework *Testcontainers* (Testcontainers 2024) eingesetzt. Dieses fährt während des Testlaufs temporäre, echte Docker-Container (z. B. eine leere Redis- oder RabbitMQ-Instanz) hoch.
-* **Testszenarien:**
-  * Schreibt der *Auth Service* die generierte Session-ID korrekt in den hochgefahrenen Redis-Container und setzt die TTL (Time-to-Live) richtig?
-  * Werden Nachrichten vom *Chat-Gateway* korrekt an den RabbitMQ-Exchange übergeben und landen sie in der `storage.queue` und `delivery.queue`?
+## 3. Gateway
 
-### 2.3 End-to-End Tests (E2E)
-E2E-Tests simulieren das Verhalten echter Nutzer über die grafische Benutzeroberfläche (Frontend) bis tief in das Backend, um den gesamten Systemdurchstich zu validieren.
-* **Methodik:** E2E-Frameworks (wie z. B. Cypress (Cypress 2024) oder Playwright) steuern programmatisch zwei separate Browser-Instanzen (Simulierung von Nutzer A und Nutzer B).
-* **Test-Ablauf:** 
-  1. Nutzer A loggt sich im Browser 1 ein (Session-Cookie wird gesetzt).
-  2. Nutzer B loggt sich im Browser 2 ein.
-  3. Nutzer A sucht nach Nutzer B, generiert den Chat-Schlüssel, verschlüsselt ihn und sendet eine Testnachricht.
-  4. Es wird validiert, ob die Nachricht per WebSocket bei Nutzer B asynchron in Echtzeit aufpoppt und lokal erfolgreich entschlüsselt werden kann.
+Das Gateway enthält Integrationstests. Zu testen sind insbesondere:
 
----
+- geschützte Endpunkte ohne Token
+- JWT-Validierung
+- ungültige Chat-Payloads
+- Publish nach RabbitMQ
+- WebSocket-Verhalten
+- History-Fehlerfälle
 
-## 3. Spezifische Test-Szenarien für die Systemarchitektur
+## 4. Delivery-Service
 
-Aufgrund der Komplexität eines verteilten Chat-Systems werden folgende domänenspezifische Szenarien explizit in die Testautomatisierung aufgenommen:
+Der Delivery-Service besitzt Tests für:
 
-### 3.1 Concurrency & WebSocket Testing
-Da WebSockets zustandsbehaftete, langlebige Verbindungen sind, muss das *Chat-Gateway* auf Nebenläufigkeit (Concurrency) getestet werden.
-* **Verbindungsabbruch:** Simulierter Verbindungsverlust des Clients. Das System muss testen, ob Offline-Nachrichten korrekt vom *Storage Service* in der Datenbank geparkt und vom *Delivery Service* bei der nächsten Wiederanmeldung an das Frontend ausgeliefert werden.
-* **Message Ordering:** Da Nachrichten asynchron über RabbitMQ verarbeitet werden, muss durch Tests sichergestellt werden, dass die Nachrichten-Reihenfolge (basierend auf Client-Zeitstempeln) im Frontend konsistent bleibt.
+- `DeliveryMessageProcessor`
+- Worker Pool
+- Queue Receiver
+- Redis Delivery Router
 
-### 3.2 Security & Authorization Testing
-Die Security-Tests orientieren sich an den Best Practices des Open Web Application Security Project (OWASP o. J.):
-* **Session-Hijacking-Prävention:** Es wird getestet, ob API-Requests mit ungültigen, abgelaufenen oder fehlenden HttpOnly-Cookies vom Gateway mit einem `401 Unauthorized` abgewiesen werden.
-* **Signatur-Verifizierung:** Es werden automatisierte HTTP-Anfragen direkt an die API geschickt, bei denen der Payload (die verschlüsselte Nachricht) nachträglich verändert wurde, *ohne* die Signatur neu zu berechnen. Das Backend muss diese Anfragen durch die fehlschlagende Prüfung des Public Keys mit einem `403 Forbidden` abweisen.
+Zentrale Fragestellung: Wird eine Nachricht nur an den korrekten Zielbenutzer bzw. das zuständige Gateway geroutet?
 
----
+## 5. Storage-Service
 
-## 4. Test-Automatisierung (CI/CD Pipeline)
-Das Testkonzept ist vollständig in den Entwicklungsworkflow integriert:
-1. Sobald ein Entwickler neuen Code in das Versionskontrollsystem (z. B. Git) pusht, startet die Pipeline.
-2. Die Pipeline führt statische Code-Analysen durch (Linting).
-3. Die Unit- und Integrationstests werden parallel in isolierten Docker-Containern ausgeführt.
-4. Das Coverage-Tool berechnet die Testabdeckung. Liegt der Wert unter den geforderten 80 %, schlägt die Pipeline fehl (Build Failure) und ein Deployment wird technisch blockiert.
+Der Storage-Service enthält Unit- und End-to-End-Tests.
 
+Abgedeckt werden unter anderem:
 
-# Quellen
-Cypress 2024, Cypress Documentation: End-to-End Testing, Cypress.io, https://docs.cypress.io/ [Zugriffsdatum: 11. Juli 2026].
+- Mapping von Sender und Empfänger
+- Speicherung in Supabase
+- Worker Pool
+- Datenbankmigrationen
+- parallele Erzeugung privater Räume
+- Frontend-to-Delivery-Nachrichtenfluss
 
-Fowler, M. 2012, TestCoverage, https://martinfowler.com/bliki/TestCoverage.html [Zugriffsdatum: 11. Juli 2026].
+## 6. Migrationstests
 
-OWASP (o. J.), Web Security Testing Guide (WSTG), OWASP Foundation, https://owasp.org/www-project-web-security-testing-guide/ [Zugriffsdatum: 11. Juli 2026].
+Für die Datenbankmigrationen existieren SQL- und PowerShell-basierte Tests. Dabei wird eine temporäre PostgreSQL-Datenbank genutzt.
 
-Testcontainers 2024, Testcontainers: Getting Started, AtomicJar Inc. / Docker, https://testcontainers.com/getting-started/ [Zugriffsdatum: 11. Juli 2026].
+Geprüft werden unter anderem:
 
-Vocke, H. 2018, The Practical Test Pyramid, https://martinfowler.com/articles/practical-test-pyramid.html [Zugriffsdatum: 11. Juli 2026].
+- Wiederholbarkeit der Migrationen
+- Altbestand
+- Constraints
+- Fremdschlüssel
+- Indizes
+- RLS-Status
+- History-Filter
+- Wiederverwendung privater Räume
+- parallele erste Nachrichten
+
+## 7. End-to-End-Szenario
+
+Ein vollständiger Anwendungstest sollte mindestens Folgendes prüfen:
+
+1. Benutzer A und B registrieren/anmelden.
+2. Public Keys veröffentlichen.
+3. WebSocket-Verbindungen herstellen.
+4. A verschlüsselt eine Nachricht für B.
+5. Gateway publiziert das Event.
+6. Storage persistiert es.
+7. Delivery routet es an B.
+8. B empfängt und entschlüsselt die Nachricht.
+9. B lädt den Verlauf neu.
+10. Ein unbeteiligter Benutzer C darf die Nachricht nicht lesen.
+
+## 8. Testpriorität
+
+Besonders kritisch sind:
+
+- Authentifizierung und Autorisierung
+- Schutz vor Zugriff auf fremde Chat-History
+- E2EE-Schlüsselzuordnung
+- keine doppelten privaten Räume
+- keine verlorenen oder falsch gerouteten Nachrichten
+- robustes Verhalten bei RabbitMQ-/Redis-/Supabase-Ausfällen
