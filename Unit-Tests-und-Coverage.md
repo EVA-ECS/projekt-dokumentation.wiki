@@ -364,15 +364,8 @@ Der verwendete Arbeitsauftrag lässt sich **sinngemäß und gekürzt** so wieder
 
 Dies ist eine Zusammenfassung des Arbeitsauftrags, kein wörtliches vollständiges Chatprotokoll. Commit und Push wurden anschließend ausdrücklich freigegeben.
 
-## 11. Vorschlag für eine kurze Vorführung
 
-1. Den dokumentierten Branch beziehungsweise Commit öffnen und einen konkreten Test zeigen, zum Beispiel `ConsumerCannotForwardBeforeTheDatabaseWriteCompletes` im Storage-Service.
-2. `npm test` im betreffenden Repository ausführen. Im Terminal erfolgreiche Testanzahl und Grenzwertprüfung zeigen.
-3. `index.html` öffnen, Gesamtwert erklären und in eine Klasse beziehungsweise Datei mit einer verbliebenen Lücke klicken.
-4. Am UserService die 0-%-Startlogik oder am Frontend eine nicht erreichte Verzweigung zeigen. So wird deutlich, was geprüft wurde und was noch fehlt.
-5. KI-Unterstützung, echte Assertions und die Abgrenzung zu Live-/E2E-Tests erläutern.
-
-## 12. Quellen und ausführbarer Nachweis
+## 11. Quellen und ausführbarer Nachweis
 
 Die verlinkten Commits in Abschnitt 6 sind die maßgeblichen Projektquellen für die beschriebenen Testfälle. Die README-Dateien unter `tests` enthalten die repositorybezogenen Hinweise. Werkzeuggrundlagen:
 
