@@ -6,10 +6,6 @@ Diese Seite dokumentiert die tatsächlich umgesetzten und ausgeführten Tests au
 
 In Gateway, Delivery-Service, Storage-Service, Contracts, UserService und Frontend wurden die Unit-Tests zentralisiert und erweitert. Der abschließende lokale Prüflauf bestand aus **239 erfolgreichen Testfällen**, ohne übersprungene Tests. Alle sechs Repositories erfüllten die jeweils festgelegten Coverage-Grenzen.
 
-Die Änderungen wurden am 03.10.2026 in jedem Repository auf `feature-Unit-Tests` committed und nach GitHub gepusht. Die entfernten Branches wurden anschließend mit den lokalen Commit-IDs verglichen. Ein Push auf diesen Feature-Branch bedeutet noch keine Zusammenführung in `dev` oder `main` und keinen Produktionsdeploy.
-
-Docker, Main-Database und Dokumentationsrepositories erhielten in dieser Umsetzung keine neue Unit-Test-Infrastruktur. Die Wiki-Dokumentation wurde anschließend separat ergänzt. Bestehende Datenbank-, Anwendungs- und End-to-End-Tests bleiben eigene Prüfungen.
-
 ## 2. Warum diese Tests?
 
 Das Chat-System besteht aus mehreren Komponenten. Ein Fehler bei Anmeldung, Routing, Speicherung oder Verschlüsselung kann dazu führen, dass Benutzer keine Nachrichten erhalten oder einen falschen Status angezeigt bekommen. Solche Situationen sollen reproduzierbar geprüft werden, ohne für jeden Test das gesamte System zu starten.
