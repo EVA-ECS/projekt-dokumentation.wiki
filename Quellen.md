@@ -33,3 +33,15 @@ Die technische Dokumentation dieses Wikis basiert auf dem aktuellen Code-Stand d
 - Docker
 
 Stand der Neuerstellung: September 2026.
+
+## Unit-Tests und Coverage — Ergänzung vom 03.10.2026
+
+Der [Umsetzungsnachweis](Unit-Tests-und-Coverage) enthält die konkreten Test-Commits aller sechs Repositories, die ausgeführten Prüfungen und Angaben zur Unterstützung durch ChatGPT/Codex. Werkzeugquellen:
+
+- [Expo: Unit testing with Jest](https://docs.expo.dev/develop/unit-testing/)
+- [Expo SDK 57 und unterstützte Versionen](https://docs.expo.dev/versions/v57.0.0/)
+- [Jest 29.7: Configuration](https://jestjs.io/docs/29.7/configuration)
+- [Coverlet: MSBuild Integration](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/MSBuildIntegration.md)
+- [ReportGenerator: Calculation details](https://github.com/danielpalme/ReportGenerator/wiki/Calculation-details)
+
+Abruf dieser Werkzeugdokumentation: 03.10.2026. Die Projektquellen der Ergänzung sind die verlinkten Test-Commits und erzeugten lokalen Reports; die Werkzeugdokumentation allein ist kein Nachweis eines erfolgreichen EVA-Testlaufs.
