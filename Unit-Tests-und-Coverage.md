@@ -1,6 +1,6 @@
 # Unit-Tests und Coverage: Umsetzung und Nachweis
 
-**Stand: 03. Oktober 2026.** Diese Seite dokumentiert die tatsächlich umgesetzten und ausgeführten Tests auf den sechs Branches `feature-Unit-Tests`. Sie ergänzt das [Testkonzept](Testkonzept) um konkrete Prüfungen, Gründe, Arbeitsweise, Befehle und Ergebnisse.
+Diese Seite dokumentiert die tatsächlich umgesetzten und ausgeführten Tests auf den sechs Branches `feature-Unit-Tests`. Sie ergänzt das [Testkonzept](Testkonzept) um konkrete Prüfungen, Gründe, Arbeitsweise, Befehle und Ergebnisse.
 
 ## 1. Ergebnis und Umfang
 
