@@ -35,4 +35,3 @@ Das Gateway veröffentlicht das verschlüsselte Event; Storage speichert es und 
 
 Anwendung und Tests liegen in `Frontend`, `Gateway`, `UserService`, `Storage-Service`, `Delivery-Service` und `Contracts`; `Docker` enthält die gemeinsame Laufzeitkonfiguration. Das Wiki gehört zu `projekt-dokumentation`.
 
-**Stand: 04.10.2026.** Diese Überarbeitung gleicht das vorhandene Wiki und die drei bereitgestellten Kollegenentwürfe mit dem Code ab. Neuere Unit-Test-Dokumentation wurde erhalten und um den Wiederholungslauf ergänzt. Anwendungscode, Cloud-Daten und Betriebs-Konfiguration wurden dabei nicht verändert.
