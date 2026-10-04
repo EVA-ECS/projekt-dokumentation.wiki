@@ -1,5 +1,7 @@
 # ECS – Verteiltes Echtzeit-Chat-System im Modul EVA
 
+<img width="1254" height="1254" alt="ECS-Logo" src="https://github.com/user-attachments/assets/c856fd5f-f7e8-4b2a-b1cb-11646b5e10cf" />
+
 ECS ist unser studentisches Projekt im Modul **Entwicklung verteilter Applikationen (EVA)**. Im Mittelpunkt steht ein privater Browserchat: Benutzer melden sich an, tauschen verschlüsselte Nachrichten aus und laden ihren gespeicherten Verlauf. Getrennte Services übernehmen Benutzerverwaltung, Gateway-Kommunikation, Speicherung und Zustellung.
 
 ## Ziel und aktueller Stand
