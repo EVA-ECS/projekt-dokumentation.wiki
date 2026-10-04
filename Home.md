@@ -1,8 +1,8 @@
-# EVA – Verteiltes Echtzeit-Chat-System
+# ECS – Verteiltes Echtzeit-Chat-System
 
 ## Überblick
 
-EVA ist ein verteiltes Echtzeit-Chat-System mit Ende-zu-Ende-Verschlüsselung, JWT-basierter Authentifizierung, persistenter Nachrichtenhaltung und horizontal skalierbarer Backend-Architektur.
+**ECS** ist ein verteiltes Echtzeit-Chat-System mit Ende-zu-Ende-Verschlüsselung, JWT-basierter Authentifizierung, persistenter Nachrichtenhaltung und horizontal skalierbarer Backend-Architektur.
 
 Das System ist in mehrere klar abgegrenzte Komponenten aufgeteilt. Clients kommunizieren ausschließlich mit dem Gateway. Nachrichten werden vom Gateway als Events über RabbitMQ veröffentlicht. Der Storage-Service persistiert sie in Supabase/PostgreSQL, während der Delivery-Service die Live-Zustellung über Redis an das zuständige Gateway organisiert. Das Frontend entschlüsselt Nachrichten ausschließlich auf dem Endgerät.
 
