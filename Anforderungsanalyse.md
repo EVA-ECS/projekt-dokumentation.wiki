@@ -1,74 +1,72 @@
-# Anforderungsanalyse
+# Anforderungen und Abgrenzung
 
-## 1. Funktionale Anforderungen
+## Statusverständnis
 
-### FR-01 Registrierung
-Benutzer können sich mit E-Mail-Adresse und Passwort registrieren.
+**Implementiert** bedeutet hier: Der entsprechende Ablauf ist im untersuchten Quellcode erkennbar. **Nachweis offen** bedeutet: Seine korrekte Wirkung im vollständigen System wurde für diese Überarbeitung nicht durch einen erfolgreichen Lauf bestätigt. Die AT-IDs bezeichnen geplante System-Abnahmefälle im [Testkonzept](Testkonzept), keine bereits bestandenen Tests. Unit-Tests prüfen Teilaspekte; Integrations- und End-to-End-Tests wurden nicht durchgeführt.
 
-### FR-02 Anmeldung
-Benutzer können sich anmelden und erhalten eine Auth-Session mit Access- und Refresh-Token.
+## Funktionale Anforderungen
 
-### FR-03 Session-Erneuerung
-Abgelaufene Access-Tokens können über den Refresh-Token erneuert werden.
+| ID | Anforderung und überprüfbares Ergebnis | Stand | Nachweis |
+|---|---|---|---|
+| FR-01 | Ein Benutzer kann ein Konto mit E-Mail und Passwort registrieren; Bestätigungsbedarf wird verständlich behandelt | Implementiert, Supabase-Einstellung beachten | AT-01 |
+| FR-02 | Ein Benutzer kann sich anmelden und eine Session erhalten; falsche Zugangsdaten liefern keine Session | Implementiert | AT-01, AT-02 |
+| FR-03 | Eine gültige Refresh-Session kann erneuert werden; ungültige Refresh-Tokens werden abgewiesen | Implementiert | AT-02 |
+| FR-04 | Abmeldung beendet die lokale Nutzung der Session und ruft Supabase Logout auf | Implementiert; Wirkung auf bereits ausgegebene JWTs nicht pauschal behaupten | AT-02 |
+| FR-05 | Ein angemeldeter Benutzer sieht andere bestätigte Konten mit Online-Indikator | Implementiert, Redis-abhängig | AT-03 |
+| FR-06 | Der Browser erzeugt/lädt eine E2EE-Identität, veröffentlicht den Public Key und kann fremde Public Keys abrufen | Implementiert; kein Recovery | AT-04 |
+| FR-07 | Ein gültig authentifizierter Benutzer kann `/ws` öffnen | Implementiert; kein Ticketverfahren | AT-02, AT-05 |
+| FR-08 | Ein Benutzer kann einen E2EE-Payload an einen anderen Benutzer senden; Senderabweichung und Selbstversand werden abgewiesen | Implementiert | AT-05, AT-06 |
+| FR-09 | Storage speichert das Event mit ID, Sender, Empfänger, Raum, Ciphertext und Zeitpunkt | Implementiert; Betrieb und Schema nachweisen | AT-06, AT-09 |
+| FR-10 | Eine gespeicherte Nachricht wird für einen online erkannten Empfänger dem Live-Pfad übergeben | Implementiert; Delivery-Konfiguration derzeit inkonsistent | AT-06, AT-10 |
+| FR-11 | Die private History lädt beide Kommunikationsrichtungen mit Cursor-Paginierung | Implementiert; RLS zusätzlich nachweisen | AT-07, AT-08 |
+| FR-12 | Die aktive Verbindung erneuert den zeitlich begrenzten Presence-Eintrag | Implementiert; Offline-Anzeige kann bis zum TTL-Ablauf verzögert sein | AT-03, AT-10 |
 
-### FR-04 Abmeldung
-Authentifizierte Benutzer können ihre Session beenden.
+## Qualitätsanforderungen
 
-### FR-05 Nutzerverzeichnis
-Authentifizierte Benutzer können andere verfügbare Nutzer sehen.
+| ID | Ziel | Konkretes Prüfkriterium / aktuelle Grenze |
+|---|---|---|
+| NFR-01 Sicherheit | Geschützte Schnittstellen prüfen JWTs; Nachrichtenklartext entsteht regulär nur im Browser | Negative Auth- und Manipulationstests; kein Nachweis gegen sämtliche Angriffe |
+| NFR-02 Zugriffsschutz | Unbeteiligte Benutzer erhalten keine fremden Nachrichten | AT-08 prüft Gateway und direkten Supabase-Zugriff mit Benutzer-Token |
+| NFR-03 Skalierbarkeit | Komponenten sollen getrennt erweitert werden können | Horizontale Gateway-Skalierung ist ein Entwurfsziel; im aktuellen Compose nicht umgesetzt/nachgewiesen |
+| NFR-04 Verfügbarkeit | Bereits gespeicherte Nachrichten bleiben über die History abrufbar, wenn Live-Zustellung scheitert | AT-10; abhängig von Gateway, Auth und Datenbank; keine Hochverfügbarkeitszusage |
+| NFR-05 Wartbarkeit | Zuständigkeiten, Verträge und Abhängigkeiten sind nachvollziehbar | Mehrere Repositories; Contracts-Strategie und veraltete Artefakte sind dokumentierte Restpunkte |
+| NFR-06 Testbarkeit | Kritische Funktionen sind automatisiert prüfbar | Reproduzierbare Befehle, Laufberichte und getrennte Aussagen zu Unit-/Integrations-/E2E-Tests |
+| NFR-07 Beobachtbarkeit | Betriebszustand und Verarbeitungsfehler lassen sich nachvollziehen | Logs und einfache Health-Endpunkte vorhanden; keine vollständige Abhängigkeitsprüfung oder verteilte Traces |
+| NFR-08 Reaktionszeit | Live-Nachrichten werden über WebSocket zugestellt | Messung von Versand bis Anzeige mit p50/p95 und Fehlerrate; aktuell kein gemessener Grenzwert |
+| NFR-09 Raumkonsistenz | Gleichzeitiger Erstversand A→B und B→A erzeugt über den vorgesehenen RPC genau einen gemeinsamen privaten Raum | Advisory Lock implementiert; Migration und Konkurrenztest erforderlich |
 
-### FR-06 E2EE-Schlüssel
-Jeder Benutzer kann einen öffentlichen Schlüssel veröffentlichen und öffentliche Schlüssel anderer Benutzer abrufen.
+Messbare Grenzwerte für Latenz, Durchsatz oder Verfügbarkeit wurden in den geprüften Artefakten nicht belegt. Sie werden nicht nachträglich als erreichte Eigenschaften erfunden. Für einen begrenzten Lasttest sind Hardware, Nutzerzahl, Nachrichtengröße, Laufdauer und Messmethode anzugeben.
 
-### FR-07 Echtzeitverbindung
-Ein authentifizierter Benutzer kann eine WebSocket-Verbindung zum Gateway aufbauen.
+## Bewusste Abgrenzung und Änderung gegenüber der Skizze
 
-### FR-08 Private Nachricht
-Ein Benutzer kann eine verschlüsselte private Nachricht an einen anderen Benutzer senden.
+Der untersuchte Funktionsumfang wird als **privater 1:1-Chat in einer einzelnen Gateway-Instanz** beschrieben. Nicht implementiert oder nicht durch den aktuellen Stand gedeckt sind:
 
-### FR-09 Nachrichtenpersistenz
-Veröffentlichte Chat-Events werden durch den Storage-Service persistent gespeichert.
+- globaler Chatraum, Gruppenchat und fachliche Mitgliedschaftsverwaltung;
+- Group & Room Service oder Ticket-Service als lauffähiger Bestandteil;
+- kurzlebige Einweg-Tickets für den WebSocket-Handshake;
+- ECDSA-Nachrichtensignaturen, Schlüsselumschläge pro Empfänger oder ein neuer symmetrischer Schlüssel je Nachricht;
+- `server_ack`, `delivery_ack`, `read_ack` als durchgehendes Bestätigungsprotokoll;
+- Multi-Device-E2EE, Schlüsselwiederherstellung, Forward Secrecy und Post-Compromise Security;
+- automatische Multi-Gateway-Verteilung, Failover und produktive Hochverfügbarkeit;
+- eine zugesicherte Ende-zu-Ende-Exactly-once-Verarbeitung.
 
-### FR-10 Live-Zustellung
-Online-Empfänger erhalten Nachrichten über Redis/Gateway/WebSocket.
+Diese Abgrenzung beschreibt den Ist-Stand, ersetzt aber keine Abstimmung mit der Betreuung über die ursprünglichen Projektziele. Insbesondere dürfen ursprüngliche Muss-Ziele nicht durch eine neue Beschreibung stillschweigend entfallen.
 
-### FR-11 Chat-History
-Ein Benutzer kann den Verlauf eines privaten Chats paginiert laden.
+## Soll-Ist-Abgleich mit der ursprünglichen Projektskizze
 
-### FR-12 Presence
-Aktive WebSocket-Verbindungen aktualisieren regelmäßig den Online-Status.
+| Skizzenziel | Ursprüngliche Priorität | Befund vom 04.10.2026 |
+|---|---|---|
+| M1: mindestens zwei unabhängige Chat-Server mit WebSocket-Verbindungen | Muss, [P](Quellen#p) S. 2 | Im Standard-Compose nur ein Gateway; Mehrinstanznachweis fehlt |
+| M2: Broker synchronisiert Nachrichten zwischen diesen Knoten | Muss, [P](Quellen#p) S. 2 | Broker und Verarbeitungskette vorhanden; Kommunikation zwischen zwei Chat-Knoten nicht nachgewiesen |
+| M3: Server, Broker und Client containerisiert, einfach per Compose startbar | Muss, [P](Quellen#p) S. 2 | Dockerfiles/Compose vorhanden; sauberer Startlauf und Delivery-Konfigurationskorrektur noch offen |
+| K1: Load Balancer verteilt auf aktive Chat-Knoten | Kann, [P](Quellen#p) S. 2 | Traefik konfiguriert, aber nur ein Gateway; Standard-Frontend nutzt direkten Zugriff |
+| K2: persistenter Verlauf in verteilter Datenbank | Kann, [P](Quellen#p) S. 2 | Speicherung und History implementiert; Datenbankreplikation und Live-Betrieb nicht geprüft |
+| K3: Weiterbetrieb und automatische Neuverbindung bei Knotenausfall | Kann, [P](Quellen#p) S. 2 | Client-Reconnect vorhanden; störungsfreier Weiterbetrieb bei Ausfall des einzigen Gateways nicht gegeben |
 
-## 2. Nichtfunktionale Anforderungen
+Die Skizze nennt außerdem einen globalen Chatraum als Anwendungsszenario, automatisierte und manuelle Mehrknotenprüfungen sowie abschließende Releases. Ein privater E2EE-Chat ist eine inhaltliche Weiterentwicklung, aber kein Ersatznachweis für M1 und M2. Für diese beiden Ziele ist ein gezielter Testaufbau oder eine ausdrücklich dokumentierte Umfangsänderung erforderlich; eine entsprechende Betreuungsfreigabe liegt in den geprüften Quellen nicht vor.
 
-### NFR-01 Sicherheit
-Authentifizierte Endpunkte müssen JWTs validieren. Private Chatnachrichten sollen ausschließlich auf den Endgeräten im Klartext vorliegen.
+Belege: [G](Quellen#g), [U](Quellen#u), [S](Quellen#s), [D](Quellen#d), [F](Quellen#f), [C](Quellen#c), [P](Quellen#p).
 
-### NFR-02 Datenschutz
-Datenbankzugriffe auf Benutzerinhalte müssen über RLS und Benutzerrechte abgesichert werden.
+---
 
-### NFR-03 Skalierbarkeit
-Gateway-Instanzen sollen horizontal skalierbar sein. Redis dient zur gatewayübergreifenden Zustellung.
-
-### NFR-04 Verfügbarkeit
-Ausfälle einzelner Kommunikationspfade sollen nicht zwangsläufig das komplette System blockieren. Worker sind vom synchronen WebSocket-Request entkoppelt.
-
-### NFR-05 Wartbarkeit
-Die Services besitzen klar abgegrenzte Verantwortlichkeiten und eigene Tests.
-
-### NFR-06 Testbarkeit
-Kritische Komponenten müssen automatisiert auf Unit-, Integrations- oder E2E-Ebene geprüft werden können.
-
-### NFR-07 Beobachtbarkeit
-Services sollen Healthchecks und aussagekräftige Logs bereitstellen.
-
-### NFR-08 Performance
-Echtzeitnachrichten sollen ohne Polling über WebSocket zugestellt werden.
-
-### NFR-09 Konsistenz privater Räume
-Für ein Benutzerpaar darf nicht durch parallele erste Nachrichten mehrfach derselbe logische private Chatraum erzeugt werden.
-
-## 3. Abgrenzung des aktuellen Stands
-
-Der aktuelle Stand fokussiert private 1:1-Chats. Gruppenchat-Funktionalität ist nicht Teil des hier dokumentierten implementierten Kernflusses.
-
-Ebenso ist die bestehende E2EE-Identität derzeit browsergebunden; vollständiges Multi-Device-Key-Management ist ein zukünftiger Erweiterungspunkt.
+[← Stakeholder](Stakeholder) · [Übersicht](Home) · [Anwendungsfälle →](Use-Case-Diagramm)

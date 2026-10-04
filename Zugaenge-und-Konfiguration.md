@@ -1,57 +1,35 @@
 # Zugänge und Konfiguration
 
-## Supabase
+| Variable / Einstellung | Verwendung | Veröffentlichbarer Inhalt |
+|---|---|---|
+| `SUPABASE_URL` | Basisadresse von Auth und REST | Platzhalter `https://<projekt-id>.supabase.co` |
+| `SUPABASE_PUBLISHABLE_KEY` | vorgesehenes API-Projektkennzeichen bei Benutzerzugriff | Im Beispiel Platzhalter; keine Verwechslung mit Secret Key |
+| `SUPABASE_SECRET_KEY` | privilegierte Backendzugriffe | ausschließlich Platzhalter |
+| `GITHUB_USER`, `GITHUB_TOKEN` | Paket-Restore, soweit vom Build benötigt | Benutzer-/Tokenplatzhalter; Token nicht veröffentlichen |
+| `RMQ_USER`, `RMQ_PASS` | Brokerbenutzer und konsistente Backend-Konfiguration | Platzhalter statt tatsächlicher Zugangsdaten |
+| `RabbitMQ__Host` | .NET-Konfigurationsschlüssel für Brokerhost | im Compose-Netz `rabbitmq` |
+| `Redis__ConnectionString` | Redis-Verbindung der .NET-Dienste | im Compose-Netz `redis:6379` |
+| `Redis__PresenceKeyPrefix` | übereinstimmender Presence-Namensraum | `eva-chat:online:` |
+| `EXPO_PUBLIC_GATEWAY_URL` | öffentliche Frontend-Buildadresse | lokaler Demo-Einstieg; niemals Backend-Secret |
 
-Projekt-Dashboard:
+Beispielstruktur einer lokal gehaltenen `.env`:
 
-`https://supabase.com/dashboard/project/svjwdxhozkulzgxxyzce`
-
-Projekt-URL:
-
-`https://svjwdxhozkulzgxxyzce.supabase.co`
-
-## Sicherheitsregel
-
-**Passwörter, Secret Keys und Tokens werden nicht im GitHub-Wiki gespeichert.**
-
-Das gilt insbesondere für:
-
-- Supabase-Login-Passwort
-- `SUPABASE_SECRET_KEY`
-- GitHub Personal Access Token
-- RabbitMQ-Passwörter außerhalb lokaler Entwicklungsdefaults
-
-Solche Werte gehören in einen Passwortmanager, lokale `.env`-Dateien oder Secret Stores.
-
-## Beispiel `.env`
-
-```env
-SUPABASE_URL=https://svjwdxhozkulzgxxyzce.supabase.co
+```dotenv
+SUPABASE_URL=https://<projekt-id>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=<publishable-key>
-SUPABASE_SECRET_KEY=<server-secret>
-GITHUB_USER=<username>
-GITHUB_TOKEN=<personal-access-token>
-RMQ_USER=admin
-RMQ_PASS=<password>
+SUPABASE_SECRET_KEY=<backend-secret>
+GITHUB_USER=<paket-benutzer>
+GITHUB_TOKEN=<paket-token>
+RMQ_USER=<broker-benutzer>
+RMQ_PASS=<broker-passwort>
 ```
 
-## Frontend
+Eine `.env.example` darf diese Variablen mit Platzhaltern erläutern. Tatsächliche Tokens, Passwörter und private Schlüssel gehören in lokale beziehungsweise verwaltete Secret-Ablagen. Ein `.gitignore` verhindert nur zukünftiges versehentliches Hinzufügen; es entfernt keine bereits veröffentlichten Werte aus der Historie. Bei belegter früherer Veröffentlichung müssen betroffene Zugangsdaten erneuert werden.
 
-Das Frontend nutzt beim Docker-Build beispielsweise:
+Die Beispielwerte sind keine fertig nutzbare Konfiguration. Zuständigkeit, Bezugsweg und Rechteumfang der Zugänge gehören in die interne Teamübergabe; Anmeldedaten und personenbezogene Prüfungskennungen gehören nicht in das öffentliche Wiki.
 
-```env
-EXPO_PUBLIC_GATEWAY_URL=http://localhost:8082
-```
+Belege: [C](Quellen#c), Backend-Konfiguration in [G](Quellen#g), [U](Quellen#u), [S](Quellen#s), [D](Quellen#d), Frontend-Build [F3](Quellen#f3).
 
-Außerhalb von Docker kann die URL entsprechend angepasst werden.
+---
 
-## Geheimnisse in Git vermeiden
-
-Empfohlene Dateien:
-
-```text
-.env
-.env.local
-```
-
-Diese müssen über `.gitignore` ausgeschlossen sein. Stattdessen kann eine `.env.example` ohne reale Secrets committed werden.
+[← Docker und Betriebsgrenzen](Dockerumgebung) · [Übersicht](Home) · [Testkonzept und Nachweisstand →](Testkonzept)

@@ -1,41 +1,21 @@
-# Stakeholderanalyse
+# Stakeholder
 
-## 1. Einleitung
-
-Die Stakeholderanalyse verbindet die fachlichen Erwartungen an das System mit den daraus abgeleiteten funktionalen und nichtfunktionalen Anforderungen.
-
-Für EVA sind insbesondere diejenigen Gruppen relevant, die das System benutzen, betreiben, entwickeln, sicherheitstechnisch bewerten oder im Hochschulkontext betreuen.
-
-## 2. Stakeholder
-
-| Stakeholder | Interesse | Relevante Anforderungen |
+| Stakeholder | Erwartung | Konsequenz für Anforderungen und Nachweise |
 |---|---|---|
-| Endbenutzer | sichere, schnelle und zuverlässige Kommunikation | Echtzeitkommunikation, E2EE, Verlauf, Verfügbarkeit |
-| Administratoren / DevOps | stabiler und nachvollziehbarer Betrieb | Healthchecks, Containerisierung, Skalierbarkeit, Logging |
-| Entwicklerteam | klare Servicegrenzen und Wartbarkeit | Modularität, Tests, APIs, Dokumentation |
-| Datenschutz- und Sicherheitsverantwortliche | Schutz personenbezogener Kommunikation | JWT, RLS, E2EE, Secret-Management |
-| Projektbetreuer / Hochschule | nachvollziehbare technische Umsetzung | Architekturbegründung, Tests, Dokumentation |
+| Chatbenutzer | Private Nachrichten senden, empfangen und wiederfinden | Verständliche Versandzustände, Zugriffsschutz, E2EE, History |
+| Entwicklerteam | Verständliche Verantwortlichkeiten und reproduzierbarer Stand | Gemeinsame Verträge, festgehaltene Versionen, Tests, dokumentierte Konfiguration |
+| Betreibende des Prototyps | Dienste starten, Fehler erkennen und Daten bewahren | Startanleitung, Secret-Verwaltung, Logs, Umgang mit Broker-Fehlern und Migrationen |
+| Lehrende/Prüfende | Nachvollziehbare Anwendung der Konzepte verteilter Systeme | Architekturbegründung, Theoriebezug, Abgrenzung, Testnachweise und Reflexion |
+| Personen mit Verantwortung für Datenschutz und Sicherheit | Begrenzter Zugriff auf Nachrichten und Metadaten | JWT-Prüfung, Benutzerfilter, nachzuweisende RLS-Regeln, minimierte Veröffentlichung von Zugangsdaten |
 
-## 3. Endbenutzer
+Die Betriebsrolle ist keine implementierte Administratorrolle innerhalb der Chat-Anwendung. Infrastrukturzugänge und Supabase-Verwaltung liegen außerhalb der fachlichen Benutzeroberfläche. Inhaltsmoderation, serverseitiges Lesen der Klartexte und eine eigene Admin-Konsole gehören nicht zum aktuellen Funktionsumfang.
 
-Endbenutzer erwarten, dass Nachrichten schnell zugestellt, bei Bedarf wieder geladen und vor unbefugtem Mitlesen geschützt werden. Daraus ergeben sich insbesondere WebSocket-Kommunikation, persistente Speicherung und Ende-zu-Ende-Verschlüsselung.
+Das Nutzerverzeichnis macht anderen angemeldeten Benutzern bestätigte Konten und deren als Anzeigenamen verwendete E-Mail-Adressen sichtbar. Es handelt sich nicht um eine individuell freigegebene Kontaktliste. Diese Eigenschaft ist für eine Lehrdemo zu erläutern; daraus wird keine allgemeine Datenschutzkonformität abgeleitet.
 
-## 4. Administratoren / DevOps
+Die Stakeholdertabelle ist eine projektspezifische Analyse. Sie beansprucht weder eine formale Normkonformität noch eine tatsächlich durchgeführte Befragung aller genannten Gruppen.
 
-Diese Gruppe benötigt reproduzierbare Deployments, Healthchecks und klar getrennte Infrastrukturkomponenten. Docker Compose, Traefik, Redis und RabbitMQ adressieren diese Anforderungen.
+Belege: [U](Quellen#u), insbesondere `SupabaseAuthClient.cs` und `UserDirectoryService.cs`; Modulkontext und Projektskizze [P](Quellen#p).
 
-## 5. Entwicklerteam
+---
 
-Die Aufteilung in Gateway, UserService, Storage-Service und Delivery-Service reduziert Verantwortungsüberschneidungen. Gemeinsame Contracts definieren die Nachrichtenstruktur zwischen Services.
-
-## 6. Datenschutz und Sicherheit
-
-Da EVA private Kommunikationsdaten verarbeitet, müssen Authentifizierung, Autorisierung, Datenbankzugriff und Kryptografie getrennt betrachtet werden. Der private E2EE-Schlüssel verbleibt auf dem Client; Backend-Secrets dürfen nicht öffentlich dokumentiert werden.
-
-## 7. Projektbetreuer / Hochschule
-
-Neben der Funktionalität sind Nachvollziehbarkeit, wissenschaftliche Begründung und Testbarkeit relevant. Das Wiki dokumentiert deshalb nicht nur Technologien, sondern auch Datenflüsse, Grenzen und offene Punkte.
-
-## 8. Wissenschaftliche Grundlage
-
-Die Stakeholderanalyse orientiert sich an etablierten Arbeiten des Requirements Engineerings, insbesondere an Sharp, Finkelstein und Galal (1999), Khan et al. (2022) sowie ISO/IEC/IEEE 29148:2018.
+[← Projektvorstellung und Zielsetzung](Home) · [Übersicht](Home) · [Anforderungen und Soll-Ist-Abgleich →](Anforderungsanalyse)

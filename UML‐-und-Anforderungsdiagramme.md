@@ -1,16 +1,3 @@
-# UML- und Anforderungsdiagramme
+# UML- und Anforderungsdiagramme – frühere Seite
 
-## Enthaltene Diagramme
-
-- Klassendiagramm
-- Aktivitätsdiagramm
-- Sequenzdiagramm
-- Anforderungsdiagramm
-
-### Beschreibung
-
-Kurze Erklärung jedes Diagramms und dessen Zweck.
-
-> Diagramme hier einfügen.
-
-> **Bearbeiter:** Siar
+Die aktuellen Darstellungen stehen auf [Diagramme](UML-und-Anforderungsdiagramme) und [Nachrichtenfluss](Nachrichtenfluss). Diese Seite bleibt als Verweis für ältere Links erhalten.

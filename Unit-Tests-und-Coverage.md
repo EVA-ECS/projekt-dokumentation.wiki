@@ -4,7 +4,15 @@ Diese Seite dokumentiert die tatsächlich umgesetzten und ausgeführten Tests au
 
 ## 1. Ergebnis und Umfang
 
-In Gateway, Delivery-Service, Storage-Service, Contracts, UserService und Frontend wurden die Unit-Tests zentralisiert und erweitert. Der abschließende lokale Prüflauf bestand aus **239 erfolgreichen Testfällen**, ohne übersprungene Tests. Alle sechs Repositories erfüllten die jeweils festgelegten Coverage-Grenzen.
+In Gateway, Delivery-Service, Storage-Service, Contracts, UserService und Frontend wurden die Unit-Tests zentralisiert und erweitert. Der auf dieser Seite dokumentierte lokale Abschlusslauf vom **03.10.2026** umfasste **239 erfolgreiche Testfälle**, ohne übersprungene Tests. Laut diesem damaligen Projektbericht erfüllten alle sechs Repositories ihre Coverage-Grenzen. Der erneute Lauf vom 04.10.2026 und seine Storage-Zugriffsbeschränkung werden unten separat ausgewiesen.
+
+## Aktueller Nachweisstand vom 04.10.2026
+
+**Integrations- und End-to-End-Tests wurden nicht durchgeführt.** Die Begriffe Unit-/Komponententests und die In-Memory-Startprüfungen beschreiben isolierte Prüfungen, keine echten Infrastrukturtests. Vorhandene Systemtestdateien sind getrennt zu betrachten.
+
+Der Wiederholungslauf auf denselben sechs unten verlinkten Commits bestätigte **218 Tests**: Frontend 101, Gateway 36, UserService 59, Delivery 17, Contracts 5. Diese fünf Läufe beendeten `npm test` erfolgreich und erfüllten die Coverage-Grenzen. Zeilen-/Branchwerte entsprechen der bisherigen Tabelle.
+
+Beim Storage-Service scheiterte der NuGet-Restore für `EVA_ECS.Chat.Contracts` mit HTTP 401 / NU1301. Seine 21 zuvor dokumentierten Fälle wurden **in diesem Lauf nicht ausgeführt**. Die ursprünglichen 239 Fälle bleiben als datierter Projektbericht erhalten; sie werden nicht als Ergebnis dieser Wiederholung ausgegeben. Ein fehlender Paket-Zugriff ist eine Reproduktionsgrenze und kein nachgewiesener fachlicher Testfehler.
 
 ## 2. Warum diese Tests?
 
@@ -96,7 +104,7 @@ Es wurden keine Anwendungsfunktionen geändert und keine Laufzeit-Paketversionen
 
 ## 5. Was wird je Repository geprüft?
 
-Die Tabellen beschreiben die ausgeführten Prüfbereiche. Eine Testmethode kann mehrere Erwartungen enthalten; parametrisierte Varianten zählen als getrennte Testfälle.
+Die Tabellen beschreiben die Prüfbereiche des dokumentierten Abschlusslaufs vom 03.10.2026; die abweichende Wiederholung steht im aktuellen Nachweisstand. Eine Testmethode kann mehrere Erwartungen enthalten; parametrisierte Varianten zählen als getrennte Testfälle.
 
 ### 5.1 Gateway — 36 erfolgreiche Testfälle
 
@@ -121,7 +129,7 @@ Die Gateway-Prüfungen sind kein Nachweis eines vollständigen JWT-Signaturtests
 
 Ein Offline-Ergebnis beweist keine spätere automatische Zustellung nach Wiederanmeldung. Dauerhafte Speicherung und Nachladen des Verlaufs müssen in eigenen Szenarien bewertet werden.
 
-### 5.3 Storage-Service — 21 erfolgreiche Testfälle
+### 5.3 Storage-Service — 21 Fälle im Bericht vom 03.10.2026
 
 | Testdatei | Prüfungen | Zweck |
 |---|---|---|
@@ -180,7 +188,7 @@ Die Komponenten-Tests sind keine visuelle Abnahme auf echten Geräten. Insbesond
 
 ## 6. Ergebnisse und veröffentlichte Stände
 
-Die Zahlen stammen aus dem erfolgreichen lokalen Coverage-Prüflauf vor Veröffentlichung am 03.10.2026. Coverlet-, Jest- und HTML-Anzeigen können unterschiedlich viele Nachkommastellen zeigen. Die Prozentwerte sind Repository-Gesamtwerte, keine Mindestwerte für jede einzelne Datei.
+Die Zahlen wurden im Wiki als Ergebnis des lokalen Coverage-Prüflaufs vor Veröffentlichung am 03.10.2026 dokumentiert. Diese historische Tabelle wird nicht mit dem Wiederholungslauf vom 04.10.2026 vermischt. Coverlet-, Jest- und HTML-Anzeigen können unterschiedlich viele Nachkommastellen zeigen. Die Prozentwerte sind Repository-Gesamtwerte, keine Mindestwerte für jede einzelne Datei.
 
 | Repository | Erfolgreiche Fälle | Lines | Branches | Commit mit Tests |
 |---|---:|---:|---:|---|
@@ -292,7 +300,7 @@ npm run lint
 npx expo export --platform web
 ```
 
-Diese drei Prüfungen wurden durchgeführt. Ein erfolgreicher Web-Export beweist, dass der Web-Build erzeugt werden kann; er ersetzt keinen echten Browser-Bedientest.
+Diese drei Prüfungen wurden laut ursprünglichem Bericht vom 03.10.2026 durchgeführt; sie wurden bei der Wiki-Überarbeitung nicht erneut ausgeführt. Ein erfolgreicher Web-Export beweist, dass der Web-Build erzeugt werden kann; er ersetzt keinen echten Browser-Bedientest.
 
 Die vorhandenen Playwright-Tests werden separat mit `npm run test:e2e` ausgeführt und benötigen ihre eigene konfigurierte Anwendungsumgebung. Sie sind nicht Bestandteil der 101 Jest-Fälle und wurden in diesem Unit-Test-Prüflauf nicht als Live-Nachweis ausgeführt.
 
@@ -375,4 +383,8 @@ Die verlinkten Commits in Abschnitt 6 sind die maßgeblichen Projektquellen für
 - [Coverlet: MSBuild Integration](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/MSBuildIntegration.md) — C#-Messung und Threshold-Konfiguration.
 - [ReportGenerator: Calculation details](https://github.com/danielpalme/ReportGenerator/wiki/Calculation-details) — Bedeutung und Berechnung der Berichtskennzahlen.
 
-Diese Quellen erklären die Werkzeuge. Dass die konkrete EVA-Umsetzung funktioniert, wird durch die tatsächlich ausgeführten Prüfungen und die verlinkten Test-Commits belegt.
+Diese Quellen erklären die Werkzeuge. Die verlinkten Commits und Laufberichte belegen die beschriebenen Unit-Prüfungen; sie ersetzen keinen Integrations- oder End-to-End-Nachweis.
+
+---
+
+[← Testkonzept und Nachweisstand](Testkonzept) · [Übersicht](Home) · [Herausforderungen →](Probleme-bei-der-Umsetzung)

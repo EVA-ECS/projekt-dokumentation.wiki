@@ -1,69 +1,66 @@
-# Datenhaltung
+# Datenhaltung und Konsistenz
 
-## 1. Aufteilung
+## Daten und Verantwortlichkeit
 
-EVA unterscheidet zwischen dauerhaften und flüchtigen Daten.
-
-| Typ | System | Beispiele |
+| Daten | Ort | Zugriff / Lebensdauer |
 |---|---|---|
-| persistent | Supabase/PostgreSQL | Profile, Räume, Raum-Mitglieder, Nachrichten, Public Keys |
-| flüchtig | Redis | Presence, Gateway-Zuordnung, Delivery-Pub/Sub |
-| asynchron / transient | RabbitMQ | Chat- und Delivery-Events |
-| lokal | IndexedDB | privater E2EE-Schlüssel |
+| Auth-Konten und Sessions | Supabase Auth | UserService vermittelt Auth- und Admin-Aufrufe |
+| Öffentlicher E2EE-Schlüssel | Auth-Benutzermetadaten unter `e2ee_public_key` | UserService speichert `key_id`, `public_key`, `updated_at`; keine belegte eigene Schlüsseltabelle |
+| Profile, Räume und Mitglieder | PostgreSQL: `profiles`, `rooms`, `room_members` | Voraussetzung für Nachrichten und Raum-RPC |
+| Nachrichten | PostgreSQL: `messages` | Storage schreibt; Gateway liest mit Benutzer-Token |
+| Presence | Redis `eva-chat:online:<userId>` | TTL, regulär durch Heartbeats erneuert |
+| Live-Zustellung | Redis-Kanal `gateway:delivery` | Flüchtiger Pub/Sub-Pfad, keine nachlieferbare History |
+| Zwischenverarbeitung | RabbitMQ-Queues | Arbeitsvorrat und Fehlerbehandlung, keine fachliche Verlaufsschnittstelle |
+| Privater E2EE-Schlüssel | Browser-IndexedDB `eva-e2ee` | Benutzerbezogene lokale Identität; kein Serverbackup |
+| Frontend-Session | Im Web AsyncStorage, auf nativen Plattformen SecureStore | Lokale Tokenverwaltung; keine Aussage über funktionierende native E2EE |
 
-## 2. Nachrichten
+Das vollständige Ausgangsschema einschließlich Profilanlage und produktiver RLS-Policies liegt in den geprüften Repositories nicht als reproduzierbarer Gesamtexport vor. Das vereinfachte Schema in SQL-Tests ist kein Beleg für den aktuellen Supabase-Produktivzustand.
 
-Private Nachrichten werden verschlüsselt gespeichert. Der Storage-Service bildet die Event-Felder wie folgt ab:
+## Nachrichtenmapping
 
-- `SenderId` → `sender_id`
-- `TargetId` → `receiver_id`
-- privater Chatraum → `room_id`
-- verschlüsselter Inhalt → Nachrichteninhalt/Ciphertext
+| `ChatMessageEvent` | `messages` | Bedeutung |
+|---|---|---|
+| `MessageId` | `id` | UUID, im Gateway erzeugt |
+| `SenderId` | `sender_id` | authentifizierter Sender |
+| `TargetId` | `receiver_id` | Empfänger-UUID; **keine Raum-ID** |
+| Ergebnis des Raum-RPC | `room_id` | gemeinsamer privater Raum |
+| `Ciphertext` | `content` | serialisiertes verschlüsseltes Envelope |
+| `Timestamp` | `created_at` | vom Gateway erzeugter UTC-Zeitpunkt |
 
-## 3. Receiver-ID-Migration
+Storage ruft `POST messages?on_conflict=id` mit `resolution=ignore-duplicates,return=minimal` auf. Bei passendem Unique-/Primary-Key-Schema verhindert dies einen zusätzlichen Datensatz für dieselbe ID. Erneutes fachliches Senden mit neuer Gateway-ID wird dadurch nicht dedupliziert.
 
-Für private Nachrichten wurde `messages.receiver_id` ergänzt. Die Einführung besteht aus mehreren Schritten:
+## Private Räume und Migrationen
 
-1. `20260905_add_receiver_id.sql`
-2. Storage-Code deployen
-3. `20260906_require_receiver_id_for_new_messages.sql`
-4. `20260911_get_or_create_private_room.sql`
+`public.get_or_create_private_room(p_sender_id uuid, p_target_id uuid)` überprüft die Profile und verwendet einen transaktionalen Advisory Lock für das sortierte Benutzerpaar. Die Funktion sucht einen privaten Raum mit genau diesen zwei Mitgliedern und erzeugt andernfalls Raum und Mitgliedschaften innerhalb ihres Datenbankaufrufs.
 
-Die Migrationen werden **nicht automatisch** beim Start des Storage-Service ausgeführt.
+Diese Koordination gilt für Aufrufe, die denselben RPC nutzen. Sie bereinigt keine bestehenden doppelten Räume und schützt nicht vor beliebigen anderen Schreibwegen. Der RPC läuft als `SECURITY DEFINER` mit leerem `search_path` und ist für `service_role` freigegeben.
 
-## 4. Private Räume
+Die vorhandenen Migrationen werden nicht automatisch beim Service-Start ausgeführt:
 
-Die PostgreSQL-Funktion
+1. Das Ausgangsschema und die Profilanlage müssen vorhanden und nachvollziehbar sein.
+2. `20260905_add_receiver_id.sql` ergänzt die Empfänger-ID, Fremdschlüssel und Indizes.
+3. `20260911_get_or_create_private_room.sql` muss **vor Start des aktuellen Storage-Codes** bereitstehen, weil dieser den RPC unmittelbar aufruft.
+4. Alle Writer müssen `receiver_id` liefern.
+5. `20260906_require_receiver_id_for_new_messages.sql` führt `CHECK(receiver_id IS NOT NULL) NOT VALID` ein. Neue/geänderte Zeilen müssen den Check erfüllen; ungeprüfte Altzeilen können zunächst NULL enthalten.
 
-```text
-public.get_or_create_private_room(p_sender_id uuid, p_target_id uuid)
-```
+Die Reihenfolge beschreibt die Abhängigkeiten eines neuen beziehungsweise aktualisierten Stands und darf nicht blind anhand der Dateidaten sortiert werden. Altbestand wird separat mit `Database/Backfill/review_receiver_ids.sql` geprüft. Aktuelle Mitgliedschaft ist allein kein sicherer Beleg für den ursprünglichen Empfänger einer alten Nachricht.
 
-liefert für zwei Benutzer genau einen privaten Raum.
+## Verlauf, Reihenfolge und Konsistenz
 
-Sie verwendet einen transaktionalen Advisory Lock auf das sortierte Benutzerpaar. Dadurch führen gleichzeitig eintreffende erste Nachrichten von A → B und B → A nicht zu zwei unterschiedlichen Räumen.
+Der History-Leseweg filtert explizit beide Richtungen A→B und B→A sowie `rooms.is_group=false`. Er verwendet den Benutzer-Access-Token und den Publishable Key, nicht den serverseitigen Secret Key. Zusätzlich müssen in Supabase die richtigen RLS-Policies tatsächlich eingerichtet sein. Deren Wirkung ist mit einem dritten Konto über Gateway **und direkten Datenbank-API-Zugriff** zu testen.
 
-Die Funktion ist `SECURITY DEFINER` und nur für `service_role` freigegeben.
+Die Datenbankabfrage ordnet nach `created_at DESC, id DESC` und liest ein zusätzliches Element zur Cursorbestimmung. Die Antwortseite wird für die Anzeige umgedreht. Das Frontend führt History und Live-Ereignisse nach ID zusammen und sortiert nach Zeitstempel plus ID. Das ergibt eine deterministische Anzeige bei gleichen Zeitstempeln, aber keine globale kausale Reihenfolge. Mehrere Gateway-Uhren wären zudem keine gemeinsame perfekte Uhr.
 
-## 5. Chat-History
+## Zustellsemantik und Transaktionsgrenzen
 
-Private History muss beide Kommunikationsrichtungen berücksichtigen:
+Raum-RPC, Nachrichteninsert und RabbitMQ-Send sind getrennte Operationen. Es gibt keine implementierte gemeinsame Transaktion zwischen Datenbank und Broker und keine konfigurierte transaktionale Outbox. Gelingt das Insert, aber die Weiterleitung scheitert, bleibt die Nachricht gespeichert. Ein Retry kann sie erneut weiterleiten; nach ausgeschöpften Versuchen kann die Live-Zustellung ausbleiben. Ein erfolgreicher Send mit anschließend verlorenem Consumer-Ack kann ebenfalls Wiederholung auslösen.
 
-```sql
-WHERE room_id = @room_id
-  AND ((sender_id = @current_user AND receiver_id = @other_user)
-    OR (sender_id = @other_user AND receiver_id = @current_user))
-ORDER BY created_at, id
-```
+Redis Pub/Sub bietet für seine Zustellung an Subscriber At-most-once-Semantik und keine dauerhafte Nachlieferung bei Verbindungsunterbrechung. Seine Subscriber-Zahl bestätigt keine Anzeige im Browser. Der gespeicherte Verlauf ist der Nachladepfad. Daraus folgt keine pauschale Eventually-consistent- oder Exactly-once-Garantie für das Gesamtsystem. [Redis-Dokumentation](https://redis.io/docs/latest/develop/pubsub/)
 
-Zusätzlich muss RLS sicherstellen, dass nur berechtigte Benutzer auf die Daten zugreifen können.
+Eine Outbox könnte die DB-/Broker-Grenze künftig robuster gestalten. Sie ist ein Ausblick, kein vorhandenes Merkmal und keine vorgeschlagene Pflichtimplementierung für den jetzigen Abschluss. [MassTransit-Outbox](https://masstransit.massient.com/concepts/outbox)
 
-## 6. Altbestand
+Belege: [S1](Quellen#s1)–[S3](Quellen#s3), [G4](Quellen#g4), [U2](Quellen#u2), [F1](Quellen#f1), [F2](Quellen#f2).
 
-Alte Nachrichten werden nicht automatisch mit geratenen Empfänger-IDs versehen. Für mögliche Backfills existiert ein separater, bewusst manueller Prüfprozess.
+---
 
-Das ist wichtig, weil eine aktuelle Raum-Mitgliedschaft nicht zwingend beweist, wer zum ursprünglichen Nachrichtenzeitpunkt Empfänger war.
-
-## 7. Redis-Daten
-
-Redis enthält keine dauerhafte Chat-History. Presence- und Routing-Daten dürfen verloren gehen und werden durch neue Verbindungen bzw. Heartbeats wieder aufgebaut.
+[← API und Kommunikation](API-und-Kommunikation) · [Übersicht](Home) · [Authentifizierung und E2EE →](Sicherheit-und-E2EE)
