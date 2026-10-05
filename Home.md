@@ -4,7 +4,7 @@
 
 **Projektdokumentation für das Mastermodul Entwicklung verteilter Anwendungen (WK2608)**  
 
-ECS ist ein webbasiertes Chat-System mit getrennten Diensten für den Zugang, die Benutzerverwaltung, die Speicherung und die Nachrichtenzustellung. Angemeldete Benutzer können private Gespräche führen und gespeicherte Nachrichten nachladen. Der Browser verschlüsselt den Nachrichteninhalt vor dem Versand; die Server verarbeiten den verschlüsselten Inhalt und die für die Weiterleitung benötigten Metadaten.
+ECS ist ein webbasiertes Chat-System mit getrennten Diensten für den Zugang, die Benutzerverwaltung, die Speicherung und die Nachrichtenzustellung. Angemeldete Benutzer können private Gespräche führen und gespeicherte Nachrichten nachladen. Der Browser verschlüsselt den Nachrichteninhalt vor dem Versand, die Server verarbeiten den verschlüsselten Inhalt und die für die Weiterleitung benötigten Metadaten.
 
 Das Projekt untersucht, wie sich Echtzeitkommunikation auf mehrere zusammenarbeitende Prozesse verteilen lässt. WebSockets verbinden die Browser mit dem Gateway. RabbitMQ entkoppelt die Verarbeitungsschritte, Redis unterstützt die Anwesenheitserkennung und die Live-Weiterleitung, Supabase übernimmt Authentifizierung und persistente Datenhaltung. Docker Compose beschreibt die lokale Infrastruktur.
 
