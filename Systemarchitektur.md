@@ -1,86 +1,168 @@
 # Systemarchitektur
 
-## Einordnung und Komponenten
+[Startseite](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Home) · [API und Kommunikation](https://github.com/EVA-ECS/projekt-dokumentation/wiki/API-und-Kommunikation) · [Datenhaltung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Datenhaltung)
 
-ECS ist ein verteiltes System aus separat laufenden Prozessen mit serviceorientierter und ereignisorientierter Struktur. Die Zerlegung folgt Benutzerverwaltung, externer Kommunikation, Persistierung und Zustellung. Sie ähnelt einer Microservice-Architektur, erfüllt aber nicht automatisch sämtliche Merkmale unabhängiger fachlicher Microservices: gemeinsame Contracts, gemeinsam genutzte Supabase-Strukturen und abgestimmte Releases erzeugen Kopplung.
+EVA-ECS ist eine verteilte Chat-Anwendung für private Gespräche zwischen zwei angemeldeten Personen. Die Verarbeitung ist auf ein API-Gateway, einen UserService, einen Storage-Service und einen Delivery-Service aufgeteilt. RabbitMQ entkoppelt die Annahme einer Nachricht von ihrer Speicherung und Weiterleitung. Redis vermittelt die Live-Zustellung zum Gateway und hält kurzlebige Anwesenheitsinformationen. Supabase übernimmt die Authentifizierung und die dauerhafte Datenhaltung.
+
+Diese Seite beschreibt den am **5. Oktober 2026** geprüften Quelltext. Sie unterscheidet implementierte Abläufe von Eigenschaften, die erst durch einen gemeinsamen Systemlauf nachgewiesen werden müssen. Der aktuelle Verbindungs- und Routing-Lifecycle ist auf einen Gateway-Knoten ausgerichtet. Mehrere Backend-Services allein belegen noch keinen Betrieb mit mehreren unabhängigen WebSocket-Knoten.
+
+## Komponenten und Verantwortlichkeiten
 
 ```mermaid
-flowchart LR
-  F[Browser-Frontend]
-  T[Traefik Port 80]
-  G[Gateway Port 8082 am Host]
-  U[UserService]
-  B[RabbitMQ]
-  S[Storage-Service]
-  D[Delivery-Service]
-  R[(Redis)]
-  A[Supabase Auth]
-  DB[(Supabase PostgreSQL / REST)]
-  F -->|HTTP und WebSocket: Compose-Standard| G
-  F -.->|alternativer Einstieg| T
-  T --> G
-  G -->|YARP| U
-  U --> A
-  U -->|Online-Abfrage| R
-  G -->|Presence| R
-  G -->|Publish| B
-  B -->|storage_queue| S
-  S -->|RPC und Speicherung| DB
-  S -->|Send an delivery_queue| B
-  B -->|delivery_queue| D
-  D -->|Presence und Pub/Sub| R
-  R -->|gateway:delivery| G
-  G -->|Benutzer-Token: History| DB
-  G -->|WebSocket-Empfang| F
+flowchart TB
+    A["Browser A"] <-->|"HTTP / WebSocket"| G["API-Gateway"]
+    B["Browser B"] <-->|"HTTP / WebSocket"| G
+    G -->|"HTTP über YARP"| U["UserService"]
+    U -->|"Auth- und Admin-API"| AUTH["Supabase Auth"]
+    G -->|"Publish"| QS["RabbitMQ: storage_queue"]
+    QS --> S["Storage-Service"]
+    S -->|"Raum-RPC und Nachrichteninsert"| DB["Supabase / PostgreSQL"]
+    S -->|"Send nach Speicherung"| QD["RabbitMQ: delivery_queue"]
+    QD --> D["Delivery-Service"]
+    D -->|"Presence lesen / Pub/Sub"| R["Redis"]
+    G -->|"Presence erneuern"| R
+    R -->|"gateway:delivery"| G
+    U -->|"Presence lesen"| R
+    G -->|"History mit Nutzer-Token"| DB
 ```
 
-Die Grafik zeigt den vorgesehenen aktiven Verarbeitungspfad. Die abweichende Delivery-Konfiguration und zusätzliche alte Broker-Queues sind in [Dockerumgebung](Dockerumgebung) und [Herausforderungen](Probleme-bei-der-Umsetzung) dokumentiert. Das Compose-Frontend adressiert standardmäßig direkt Port 8082; ein zwingender Weg über Traefik wäre eine falsche Beschreibung dieses Stands.
+Das Diagramm zeigt die aktive fachliche Verarbeitung. Der Publish-Pfad enthält zusätzlich die von MassTransit verwalteten Exchanges und Bindings. Die Queue-Namen im Diagramm sind die tatsächlichen aktiven Namen mit Unterstrich.
 
-| Komponente | Verantwortung | Bewusst keine Verantwortung |
+| Komponente | Aufgabe | Eigener Zustand und Abhängigkeiten |
 |---|---|---|
-| Frontend | Auth-UI, Session, Nutzerliste, Schlüssel, Ver-/Entschlüsselung, WebSocket und History | Keine Veröffentlichung serverseitiger Secrets |
-| Gateway | JWT-Prüfung, Chatvalidierung, Publish, lokale WebSockets, Presence, History und YARP | Keine Entschlüsselung, keine Persistenzbestätigung nach Datenbank-Commit |
-| UserService | Supabase Auth, Benutzerverzeichnis, Public-Key-API | Kein eigenes Passwort-Hashing, keine Gruppenverwaltung |
-| Storage | Event speichern und anschließend an Delivery senden | Keine Live-WebSocket-Verbindung |
-| Delivery | Empfänger-Presence prüfen und Redis-Payload veröffentlichen | Keine dauerhafte Offline-Inbox und keine Lesebestätigung |
-| RabbitMQ | Asynchrone Übergabe an Consumer | Keine Chat-History-API |
-| Redis | Zeitlich begrenzte Erreichbarkeit und flüchtige Zustellung | Keine maßgebliche dauerhafte Nachrichtenhistorie |
-| Supabase | Identität und dauerhafte Daten | Keine Verwaltung privater Browser-Schlüssel |
+| Browser-Frontend | Anmeldung, Auswahl eines Gesprächspartners, Ver- und Entschlüsselung, Darstellung und Nachladen des Verlaufs | Lokaler Sitzungs- und Schlüsselzustand; HTTP und WebSocket zum Gateway |
+| API-Gateway | JWT-Prüfung, Weiterleitung der Benutzer-API, WebSocket-Verbindungen, Prüfung des Nachrichten-Envelopes, Publish und History-Abfrage | Prozesslokale Verbindungsliste; RabbitMQ, Redis und Supabase |
+| UserService | Registrierung, Login, Refresh, Logout, Benutzerverzeichnis und öffentliche Schlüssel | Supabase Auth; Redis für Anwesenheitsinformationen |
+| Storage-Service | Raum bestimmen, verschlüsselte Nachricht speichern, anschließend an Delivery weiterleiten | RabbitMQ und Supabase/PostgREST |
+| Delivery-Service | Gespeicherte Nachricht entgegennehmen und einen Live-Zustellversuch zum Gateway auslösen | RabbitMQ, Redis und begrenzter Worker-Pool |
+| RabbitMQ | Asynchrone Übergabe zwischen den Verarbeitungsschritten | Exchanges, Queues und ausstehende Nachrichten |
+| Redis | Kurzlebige Presence sowie Pub/Sub zwischen Delivery und Gateway | TTL-Schlüssel und flüchtige Veröffentlichungen |
+| Supabase | Identitäten, öffentliche Schlüsselmetadaten und PostgreSQL-Daten | Auth-Benutzer sowie Profile, Räume, Mitgliedschaften und Nachrichten |
 
-## Nachrichtenverarbeitung
+Die Backend-Projekte zielen auf .NET 8. Gateway und UserService verwenden ASP.NET Core, Storage und Delivery den Worker SDK. Das Gateway integriert YARP als Reverse Proxy. Die Brokerintegration verwendet MassTransit 8.3.6. Die Zerlegung ist damit serviceorientiert und ereignisgestützt. Gemeinsame Verträge und das gemeinsam verwendete Supabase-Datenmodell bleiben Kopplungspunkte: Storage schreibt das Nachrichtenmodell, das Gateway liest es direkt. Eine vollständig getrennte Datenhoheit jedes Services ist im aktuellen Stand nicht umgesetzt.
 
-`ChatManagerService` erzeugt `MessageId` und UTC-Zeitstempel im Gateway. Der Publish-Aufruf erhält einen Timeout von zehn Sekunden. Das Gateway setzt den Routing-Key `chat.message.published`; daraus folgt kein Topic-Exchange namens `chat_events`. Die vorhandene Definition des typbezogenen Exchanges verwendet `fanout`.
+Quellgrundlage: [Gateway/Program.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Program.cs), [UserService/Program.cs](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/Program.cs), [Storage-Service/Program.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Program.cs) und [Delivery-Service/Program.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Program.cs).
 
-Storage konsumiert `ChatMessageEvent` aus `storage_queue`. Der aktive `QueueReceiver` ruft den Message Store direkt auf. `Storage:WorkerCount` steuert Prefetch und Consumer-Parallelität; die zusätzlich vorhandenen Dateien `Worker.cs` und `WorkerPool.cs` sind nicht dieser aktive Verarbeitungspfad.
+## Ablauf einer privaten Nachricht
 
-Nach erfolgreicher Speicherung sendet Storage an `queue:delivery_queue`. Delivery deaktiviert die automatische Consume-Topologie für seinen Endpunkt, um nicht unmittelbar das ursprüngliche Gateway-Publish zu konsumieren. Delivery verwendet tatsächlich einen eigenen Worker Pool und begrenzt zusätzlich die Consumer-Parallelität.
+Der Browser verschlüsselt den Nachrichteninhalt und übergibt das serialisierte Envelope an das Gateway. Das Gateway entnimmt die Absenderidentität dem geprüften JWT, kontrolliert Empfänger und Envelope-Struktur und erzeugt eine neue Nachrichten-ID sowie einen UTC-Zeitstempel. Anschließend veröffentlicht es ein `ChatMessageEvent` über RabbitMQ. Nach erfolgreichem Abschluss dieses Publish-Aufrufs erhält der Sender die Antwort `published`.
 
-Beide Consumer konfigurieren drei Wiederholungen mit jeweils fünf Sekunden Abstand. Das bedeutet regulär einen Erstversuch plus bis zu drei Wiederholungen, nicht „insgesamt höchstens drei Versuche“. Ein eigener DLQ-Vertrag `chat_dlq_storage` ist nicht implementiert; die tatsächlich entstandenen MassTransit-Fehlerqueues und ihr Inhalt sind im Betriebsnachweis zu prüfen.
+Der Storage-Consumer liest das Event aus `storage_queue`. Er ruft zuerst die Datenbankfunktion zur Ermittlung beziehungsweise Anlage des privaten Raums auf und schreibt danach die Nachricht. Erst wenn die Speicherung erfolgreich abgeschlossen ist, sendet er dasselbe Event direkt an `delivery_queue`. Delivery konsumiert diese Queue und versucht die Weitergabe über Redis. Das Gateway empfängt das Event auf seinem Redis-Kanal und überträgt es an die lokal registrierte WebSocket-Verbindung des Empfängers.
 
-## Presence, Verbindungen und Mehrfachinstanzen
+```mermaid
+sequenceDiagram
+    participant A as Browser A
+    participant G as Gateway
+    participant Q as RabbitMQ
+    participant S as Storage
+    participant DB as Supabase
+    A->>G: Envelope mit Ziel-ID
+    G->>G: Identität und Struktur prüfen<br/>ID und Zeit setzen
+    G->>Q: ChatMessageEvent
+    Q-->>G: Publish abgeschlossen
+    G-->>A: published<br/>requestId, messageId, timestamp
+    Q->>S: storage_queue
+    S->>DB: Privaten Raum ermitteln<br/>oder anlegen
+    DB-->>S: room_id
+    S->>DB: Nachricht speichern
+    DB-->>S: Schreibaufruf erfolgreich
+    S->>Q: Send an delivery_queue
+```
 
-Das Gateway setzt `eva-chat:online:<userId>` mit standardmäßig 60 Sekunden TTL. Das Frontend erneuert den Eintrag ungefähr alle 30 Sekunden. Der Eintrag kann nach Verbindungsende bis zum Ablauf weiterexistieren; Presence ist daher eine Näherung und keine Zustellgarantie.
+Der zweite Abschnitt beginnt mit dem gespeicherten Ereignis in der Delivery-Queue:
 
-`WebSocketConnectionRegistry` verwaltet eine Verbindung pro Benutzer **innerhalb einer Gateway-Instanz**. Eine neue Verbindung ersetzt dort die vorherige mit Close-Code `4001`. Dies ist keine verteilte globale Einzelsitzungsgarantie.
+```mermaid
+sequenceDiagram
+    participant Q as RabbitMQ
+    participant D as Delivery
+    participant R as Redis
+    participant G as Gateway
+    participant B as Browser B
+    Q->>D: delivery_queue
+    D->>R: Routing oder Presence lesen
+    alt Offline
+        D->>D: Regulär beenden
+    else Ziel bekannt
+        D->>R: Event veröffentlichen
+        R-->>D: Subscriberanzahl
+        opt Subscriber vorhanden
+            R-->>G: ChatMessageEvent
+            G-->>B: WebSocket-Ereignis
+            B->>B: Prüfen und entschlüsseln<br/>Nachricht anzeigen
+        end
+    end
+```
 
-Der Delivery-Code kann `gateway_for_user:<userId>` lesen und einen spezifischen Kanal `gateway:delivery:<gatewayId>` wählen. Im untersuchten Gateway wird dieses Mapping jedoch nicht geschrieben; es abonniert nur `gateway:delivery`. Somit besteht eine vorbereitete Routing-Idee, aber kein vollständig implementierter Pfad für gezieltes Routing über mehrere Gateways. Auch die Compose-Datei betreibt nur ein Gateway.
+Ist keine Live-Zustellung möglich, bleibt die bereits gespeicherte Nachricht über die History abrufbar. Die Schritte nach dem Publish laufen asynchron. Die Reihenfolge der Antworten in den Diagrammen verdeutlicht die Zuständigkeiten; sie ist keine globale Zeitordnung zwischen der Antwort an den Sender und bereits laufenden Broker-Consumern. Eine sehr schnelle Speicherung kann beispielsweise vor dem Eintreffen der Publish-Antwort im Browser abgeschlossen sein.
 
-## Fehler- und Verfügbarkeitsmodell
+Quellgrundlage: [Gateway/Services/ChatManagerService.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/ChatManagerService.cs), [Storage-Service/QueueReceiver.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/QueueReceiver.cs) und [Gateway/Services/RedisDeliverySubscriber.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/RedisDeliverySubscriber.cs).
 
-| Ausfall | Erwartbare Wirkung aus dem Code | Grenze / Nachweisbedarf |
+## Bedeutung von Bestätigungen
+
+Eine Nachricht durchläuft mehrere voneinander getrennte Zustände. Nur die Veröffentlichung wird dem Sender durch den aktuellen Anwendungsvertrag ausdrücklich bestätigt.
+
+| Beobachtung | Belastbare Bedeutung | Daraus nicht ableitbar |
 |---|---|---|
-| Gateway | Aktive WebSockets dieser Instanz brechen ab | Kein redundantes Gateway im Compose |
-| RabbitMQ | Neues Publish kann fehlschlagen oder nicht rechtzeitig bestätigt werden | Kein erfolgreicher Versand behaupten; Wiederanlauf gesondert testen |
-| Storage/Supabase-Schreibpfad | Nachrichten bleiben zunächst unverarbeitet oder gehen nach Wiederholungen in Fehlerbehandlung | Live-Zustellung folgt erst nach Speicherung |
-| Delivery | Persistierte Nachrichten werden nicht unmittelbar live verteilt | History kann später als Nachladepfad dienen |
-| Redis | Presence/Nutzerliste und Live-Zustellung sind beeinträchtigt | Speicherung kann bei bereits bestehender Verbindung weiter möglich sein; nicht für alle Einstiegspfade garantiert |
-| Supabase Auth | Neue Anmeldung und Refresh beeinträchtigt | Verhalten bestehender Tokens und JWKS-Cache gesondert betrachten |
-| History-Datenbankzugriff | Verlauf nicht ladbar | Gateway liefert Fehler statt eines erfundenen leeren Verlaufs |
+| Antwort `published` | Der Publish-Aufruf des Gateways wurde erfolgreich abgeschlossen. | Speicherung, Live-Empfang oder Anzeige |
+| Erfolgreiches Nachrichteninsert | Supabase hat den Schreibaufruf erfolgreich beantwortet; eine bereits vorhandene ID kann ignoriert worden sein. | Nachfolgender Delivery-Send oder Empfängerempfang |
+| Redis-Publish mit Subscriber-Anzahl größer null | Auf dem ausgewählten Kanal gab es Subscriber. | Vorhandensein des Ziel-Sockets oder Anzeige im Browser |
+| Erfolgreiches lokales WebSocket-Senden | Der serverseitige Sendeaufruf wurde abgeschlossen. | Erfolgreiche Entschlüsselung oder Lesen durch den Nutzer |
+| Nachricht in History | Der Datensatz ist für diese autorisierte Verlaufabfrage abrufbar. | Vorangegangene Live-Zustellung oder Lesestatus |
 
-Die lokale Installation besitzt mehrere einzelne Ausfallpunkte: Gateway, Broker, Redis, Docker-Host sowie die externe Supabase-Abhängigkeit. Container-Neustarts und persistente Volumes sind keine Hochverfügbarkeitslösung. Skalierbarkeit und Ausfallsicherheit bleiben Qualitätsziele mit klar benannten Grenzen.
+Es gibt keinen dauerhaften Zustell- oder Lesestatus und keine Ende-zu-Ende-Quittung des Empfängers. Die interne Delivery-Bezeichnung `Delivered` bezieht sich auf den Redis-Publish mit mindestens einem Subscriber. Sie ist nicht gleichbedeutend mit einer fachlichen Empfangsbestätigung.
 
-Belege: [G1](Quellen#g1) bis [G6](Quellen#g6), [S1](Quellen#s1), [D1](Quellen#d1), [D2](Quellen#d2), [C](Quellen#c).
+## Entkopplung, Wiederholung und Konsistenz
 
----
+RabbitMQ bildet die zeitliche Grenze zwischen dem anfragenden Client und den Backend-Consumern. Ein kurzfristig beschäftigter Consumer muss den Browser nicht bis zum Ende seiner Verarbeitung warten lassen. Gleichzeitig benötigt die erfolgreiche Veröffentlichung eine erreichbare Brokerverbindung. Der Gateway-Publish ist auf zehn Sekunden begrenzt.
 
-[← Anwendungsfälle](Use-Case-Diagramm) · [Übersicht](Home) · [Technologien →](Technologien-und-Programmiersprachen)
+Storage und Delivery konfigurieren jeweils drei Wiederholungen im Abstand von fünf Sekunden. Das ergibt einen Erstversuch und bis zu drei zusätzliche Versuche. MassTransit verwaltet die Transportbestätigung; der Anwendungscode implementiert keine eigenen manuellen ACK- oder NACK-Aufrufe. Storage wartet im Consumer auf Speicherung **und** anschließenden Send. Delivery wartet auf das Ende des ausgeliehenen Workers. Dauerhaft fehlerhafte Consumer-Verarbeitungen werden bei der unveränderten MassTransit-Standardbehandlung in eine Queue mit Suffix `_error` verschoben. Nachrichten ohne passenden Consumer können in `_skipped` landen. Das ist die Framework-Semantik, kein in dieser Dokumentationsprüfung beobachteter Fehlerlauf. [MassTransit: Exceptions](https://masstransit.massient.com/concepts/exceptions).
+
+Die Speicherung verhindert über `on_conflict=id` und `resolution=ignore-duplicates` einen erneuten Insert derselben Nachrichten-ID, sofern das erwartete eindeutige Datenbankschema vorliegt. Diese Idempotenz betrifft den Datensatz. Raumermittlung und Delivery-Send werden bei einem erneuten Consumer-Lauf trotzdem ausgeführt. Zwischen Datenbankinsert und Send gibt es weder eine gemeinsame Transaktion noch eine konfigurierte transaktionale Outbox.
+
+| Fehlerstelle | Mögliche Folge im aktuellen Ablauf |
+|---|---|
+| Speicherung scheitert | Kein anschließender Delivery-Send in diesem Versuch; der Consumer schlägt fehl und wird gemäß Konfiguration wiederholt. |
+| Speicherung gelingt, Delivery-Send scheitert | Der Datensatz bleibt bestehen. Ein weiterer Versuch kann das Event erneut weiterleiten. |
+| Weiterleitung gelingt, Transportbestätigung geht verloren | Erneute Verarbeitung und mehrfache Live-Ereignisse sind möglich. |
+| Redis wirft beim Routing oder Publish eine Exception | Delivery schlägt fehl; die konfigurierte Wiederholung greift. |
+| Empfänger ist offline oder es gibt keinen Redis-Subscriber | Delivery beendet die Verarbeitung regulär. Es entsteht keine zusätzliche Offline-Warteschlange. |
+| Gateway hat keinen passenden Socket oder WebSocket-Senden scheitert | Der Subscriber protokolliert den Fall. Eine Rückmeldung an den ursprünglichen Delivery-Consumer fehlt. |
+
+Die Anwendung erreicht somit keine durchgängige Exactly-once-Zustellung. Wiederholbare Brokerverarbeitung und ein gegen doppelte IDs geschützter Insert werden mit einem flüchtigen Live-Pfad kombiniert. Redis Pub/Sub speichert verpasste Veröffentlichungen nicht zum späteren Abruf. Der dauerhaft gespeicherte Verlauf ist der vorhandene Wiederabrufweg. [Redis: Delivery semantics](https://redis.io/docs/latest/develop/pubsub/#delivery-semantics).
+
+Quellgrundlage: [Storage-Service/SupabaseChatMessageStore.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/SupabaseChatMessageStore.cs), [Delivery-Service/Processing/DeliveryMessageProcessor.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Processing/DeliveryMessageProcessor.cs) und [Delivery-Service/Routing/RedisDeliveryRouter.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Routing/RedisDeliveryRouter.cs).
+
+## Nebenläufigkeit und Reihenfolge
+
+Storage begrenzt die parallele Verarbeitung über MassTransit-Prefetch und ein Consumer-Limit. Beide orientieren sich an `Storage:WorkerCount`, standardmäßig drei. Die vorhandenen Klassen `Worker` und `WorkerPool` werden im aktiven Storage-Startprogramm nicht registriert und vom aktiven Consumer nicht verwendet.
+
+Delivery verwendet dagegen einen tatsächlich registrierten `DeliveryWorkerPool`. Er hält standardmäßig drei wiederverwendbare Worker in einer `ConcurrentBag`. Ein Worker bleibt bis zum Ende der asynchronen Verarbeitung ausgeliehen und wird im `finally` zurückgegeben. Prefetch und Consumer-Limit sind auf dieselbe Workeranzahl eingestellt. Dadurch bleibt die gleichzeitige Verarbeitung begrenzt; der Pool ist keine Garantie für unbegrenzten Durchsatz.
+
+Diese Parallelität sichert weder eine globale noch eine gesprächsbezogene Zustellreihenfolge. Unterschiedliche Bearbeitungszeiten und Wiederholungen können die Live-Reihenfolge verändern. Die History ordnet nach Gateway-Zeitstempel und Nachrichten-ID als zweitem Sortierkriterium. Das ist eine stabile Sortierung, aber keine kausale Sequenznummer.
+
+Die WebSocket-Registry verwendet einen `SemaphoreSlim` pro lokaler Verbindung, damit nicht mehrere asynchrone Send-Aufrufe gleichzeitig auf denselben Socket schreiben. Dieser Schutz ist auf den Prozess und den Socket begrenzt; er koordiniert weder Broker-Worker noch verschiedene Gateway-Instanzen. Quellgrundlage: [DeliveryWorkerPool.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Processing/DeliveryWorkerPool.cs) und [WebSocketConnectionRegistry.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/WebSocketConnectionRegistry.cs).
+
+## Verbindungen, Presence und mehrere Gateway-Knoten
+
+Das Gateway registriert pro Benutzer genau eine lokale WebSocket-Verbindung. Eine neue Verbindung ersetzt die vorherige Verbindung desselben Benutzers auf derselben Instanz; die alte Verbindung wird mit dem Anwendungscode `4001` geschlossen. Beim Aufbau und bei einem `presence.heartbeat` setzt das Gateway einen Redis-Schlüssel mit Ablaufzeit. Standardmäßig lautet der Schlüssel `eva-chat:online:<userId>` und ist 60 Sekunden gültig.
+
+Beim Verbindungsende entfernt das Gateway den Socket aus seiner Registry, löscht aber den Presence-Schlüssel nicht unmittelbar. Der Online-Status kann deshalb bis zum Ablauf der TTL hinter dem tatsächlichen Verbindungszustand zurückliegen. Auch zwischen einer Presence-Abfrage und dem Senden kann sich die Verbindung ändern. Presence dient der Anzeige und der Entscheidung über einen Live-Versuch, nicht als Zustellnachweis.
+
+Delivery enthält bereits eine Abzweigung für `gateway_for_user:<userId>` und instanzbezogene Kanäle `gateway:delivery:<gatewayId>`. Das Gateway pflegt ein solches Mapping jedoch nicht und abonniert ausschließlich den gemeinsamen Kanal `gateway:delivery`. Instanzübergreifende Sitzungsersetzung und ein vollständiger Mapping-Lifecycle fehlen. Der gemeinsame Kanal könnte Veröffentlichungen an mehrere Subscriber verteilen; daraus ergibt sich noch kein nachgewiesenes Mehrknoten-Konzept mit definiertem Verbindungs- und Ausfallverhalten.
+
+Für die Bewertung im Modul ist daher festzuhalten: Die asynchrone serviceübergreifende Verarbeitung ist im Quelltext vorhanden. Der geforderte Betrieb mit mehreren unabhängigen WebSocket-Knoten benötigt zusätzlich eine passende Topologie, eindeutige Regeln für mehrere Sitzungen und einen reproduzierbaren Test über Knotengrenzen. Ein störungsfreier Knotenausfall ist aktuell nicht belegt.
+
+Quellgrundlage: [RedisUserPresenceStore.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/RedisUserPresenceStore.cs), [RedisRoutingOptions.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Configuration/RedisRoutingOptions.cs) und [RedisDeliveryRouter.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Routing/RedisDeliveryRouter.cs).
+
+## Architekturentscheidungen und ihre Grenzen
+
+| Entscheidung | Nutzen für das Projekt | Konsequenz |
+|---|---|---|
+| Gateway als gemeinsamer Zugang | Einheitliche HTTP-/WebSocket-Schnittstelle und zentrale Annahme von Chat-Nachrichten | Der Verbindungszustand liegt auf dem Gateway; dessen Ausfall beendet seine Sockets. |
+| Speicherung vor Live-Weiterleitung | Der normale Delivery-Pfad setzt einen erfolgreichen Schreibaufruf voraus. | Live-Zustellung wartet auf Supabase; Datenbank und Send bleiben getrennte Operationen. |
+| Verschlüsseltes Envelope als opaker String | Backend-Services benötigen den Nachrichtenklartext nicht. | Metadaten bleiben sichtbar; die Serverprüfung ersetzt keine kryptografische Prüfung im Browser. |
+| Redis Pub/Sub für die Live-Weitergabe | Einfache Vermittlung zwischen Delivery und Gateway | Keine dauerhafte Wiederholung verpasster Live-Events |
+| History direkt im Gateway | Kurzer Lesepfad mit dem Token des Nutzers | Kopplung des Gateways an das gemeinsame Datenbankschema |
+| Gemeinsame Contracts | Einheitliche fachliche Struktur zwischen Services | Änderungen am Vertrag müssen mit allen Produzenten und Consumern abgestimmt werden. |
+
+Die technischen Vertragsdetails stehen in [API und Kommunikation](https://github.com/EVA-ECS/projekt-dokumentation/wiki/API-und-Kommunikation). [Datenhaltung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Datenhaltung) beschreibt die Speicherung, den Raum-Lock und die Grenzen der nachgewiesenen Datenbankautorisierung.

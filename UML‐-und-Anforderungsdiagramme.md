@@ -1,3 +1,9 @@
-# UML- und Anforderungsdiagramme – frühere Seite
+# UML  und Anforderungsdiagramme
 
-Die aktuellen Darstellungen stehen auf [Diagramme](UML-und-Anforderungsdiagramme) und [Nachrichtenfluss](Nachrichtenfluss). Diese Seite bleibt als Verweis für ältere Links erhalten.
+Diese Inhalte sind in der Dokumentation vom 5. Oktober 2026 unter den folgenden Seiten zusammengeführt:
+
+- [Anwendungsfälle](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Anforderungen-und-Anwendungsfaelle)
+- [Architektur und Ablauf](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Systemarchitektur)
+- [Datenmodell](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Datenhaltung)
+
+[Zur Startseite](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Home)

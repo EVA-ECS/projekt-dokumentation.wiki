@@ -1,5 +1,7 @@
-# Use-Case-Diagramm – frühere Seite
+# Use Case Diagramm
 
-Die aktuelle Fassung steht auf [Anwendungsfälle](Use-Case-Diagramm).
+Diese Inhalte sind in der Dokumentation vom 5. Oktober 2026 unter den folgenden Seiten zusammengeführt:
 
-Die frühere Seite beschrieb teilweise geplante Gruppenfunktionen, Tickets und Signaturen, die nicht zum aktuellen privaten Chat gehören. Sie bleibt als Verweis für bestehende Links erhalten. Ursprüngliche Ziele werden im [Soll-Ist-Abgleich](Anforderungsanalyse) weiter dokumentiert.
+- [Anforderungen und Anwendungsfälle](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Anforderungen-und-Anwendungsfaelle)
+
+[Zur Startseite](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Home)
