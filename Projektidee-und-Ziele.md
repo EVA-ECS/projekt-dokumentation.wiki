@@ -46,7 +46,7 @@ Diese Erweiterungen erhöhen den fachlichen Umfang. Sie ersetzen weder den Mehrk
 
 ## Systemgrenze und Beteiligte
 
-Die Eigenentwicklung umfasst Browser-Frontend, Gateway, UserService, Storage Service, Delivery Service und gemeinsame Nachrichtenverträge. RabbitMQ, Redis, Traefik und nginx sind eingesetzte Infrastrukturkomponenten. Supabase Auth und Supabase PostgreSQL/PostgREST werden als externe Plattformdienste verwendet. Die konkrete Replikation oder Ausfallsicherung dieser Plattform ist nicht durch den Projektquellcode nachgewiesen.
+Die Eigenentwicklung umfasst Browser-Frontend, Gateway, UserService, Storage Service, Delivery Service und gemeinsame Nachrichtenverträge. RabbitMQ, Redis, Traefik sind eingesetzte Infrastrukturkomponenten. Supabase Auth und Supabase PostgreSQL/PostgREST werden als externe Plattformdienste verwendet. Die konkrete Replikation oder Ausfallsicherung dieser Plattform ist nicht durch den Projektquellcode nachgewiesen.
 
 | Beteiligte | Interesse am Projekt | Konsequenz für die Dokumentation |
 | --- | --- | --- |
@@ -54,5 +54,3 @@ Die Eigenentwicklung umfasst Browser-Frontend, Gateway, UserService, Storage Ser
 | Projektteam | Gemeinsames Verständnis, reproduzierbarer Start, prüfbare Änderungen | Schnittstellen, Konfiguration und Testbefehle zentral festhalten. |
 | Lehrender und Prüfende | Nachvollziehbare Ziele, fachliche Begründung und belegter Stand | Ursprüngliche Ziele mit Ergebnissen und Grenzen abgleichen. |
 | Betreiber der Demo | Kontrollierbare Konfiguration und nachvollziehbare Fehler | Zugangsdatenbedarf, Dienstadressen und Betriebsgrenzen dokumentieren. |
-
-**Grundlagen:** Projektskizze, S. 1–3, und die vom Team bereitgestellten Bilder der Aufgabenstellung. Der konkrete Erfüllungsstand steht unter [Projektverlauf und Zielerreichung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Projektverlauf-und-Zielerreichung).
