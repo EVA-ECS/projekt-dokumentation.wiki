@@ -34,5 +34,5 @@ Die Dokumentation beschreibt den geprüften Quellcode und seine Konfiguration. E
 
 ## Team und Betreuung
 
-Das in der Projektskizze benannte Team besteht aus Robin Hahn (Projektleitung), Niklas-Laurent Gröschel, Siar Noorzai, Zein Salloumi und Fatlinda Islami. Das Modul wird in der bereitgestellten Kick-off-Unterlage von Prof. Dr. Thomas Farrenkopf vorgestellt.
+Das in der Projektskizze benannte Team besteht aus Robin Hahn (Projektleitung), Niklas-Laurent Gröschel, Siar Noorzai, Zein Salloumi und Fatlinda Islami.
 
