@@ -16,8 +16,6 @@ SUPABASE_SECRET_KEY=<backend-secret-des-testprojekts>
 GITHUB_USER=<github-benutzer-mit-paketzugriff>
 GITHUB_TOKEN=<token-mit-lesezugriff-auf-das-contracts-paket>
 
-RMQ_USER=<lokaler-broker-benutzer>
-RMQ_PASS=<lokales-broker-passwort>
 ```
 
 Die GitHub-Werte benötigt der aktuelle Storage-Build zum Wiederherstellen des privaten Pakets `EVA_ECS.Chat.Contracts` in Version `1.0.1`. Gateway und Delivery referenzieren dagegen das benachbarte Contracts-Projekt direkt und benötigen dafür keinen privaten NuGet-Feed. Der aktuelle Contracts-Quellstand trägt die Paketversion `2.0.0`; diese ersetzt den von Storage angeforderten Paketstand nicht automatisch. [Storage-Projekt](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Storage-Service.csproj), [Storage-NuGet-Konfiguration](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/nuget.config), [Contracts-Projekt](https://github.com/EVA-ECS/Contracts/blob/73b95e3b9ae4843b12c1712708baaa3b954e3e6b/EVA-ECS.Chat.Contracts/EVA-ECS.Chat.Contracts.csproj).
