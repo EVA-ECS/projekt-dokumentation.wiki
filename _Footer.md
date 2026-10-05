@@ -1,1 +1,1 @@
-ECS – EVA Chat System · Mastermodul Entwicklung verteilter Anwendungen · Stand: 5. Oktober 2026 · [Startseite](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Home) · [Quellen und Quellcodestände](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Quellen)
+ECS – EVA Chat System · Mastermodul Entwicklung verteilter Anwendungen
