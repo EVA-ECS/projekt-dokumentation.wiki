@@ -116,6 +116,4 @@ Die Anwendung versucht eine serverseitige Abmeldung und entfernt ihre lokale Sit
 
 ## Abgrenzung
 
-Nicht zum aktuellen Benutzerumfang gehören globale oder Gruppenräume, Mitgliedschaftsverwaltung, Dateianhänge, Passwortwiederherstellung in der eigenen Oberfläche, Lesequittungen, Schlüsselwiederherstellung und geräteübergreifende Schlüsselverwaltung. Diese Funktionen werden auch dann nicht als umgesetzt geführt, wenn ältere Entwürfe sie beschreiben.
-
-**Implementierungsbelege:** [Benutzerhandbuch](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Benutzerhandbuch), [API und Kommunikation](https://github.com/EVA-ECS/projekt-dokumentation/wiki/API-und-Kommunikation), [Datenhaltung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Datenhaltung) und [Sicherheit und E2EE](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Sicherheit-und-E2EE) verlinken die maßgeblichen Quellcodedateien. Zugehörige Prüffälle stehen unter [Tests und Qualitätssicherung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Tests-und-Qualitaetssicherung).
+Nicht zum aktuellen Benutzerumfang gehören globale oder Gruppenräume, Mitgliedschaftsverwaltung, Dateianhänge, Passwortwiederherstellung in der eigenen Oberfläche, Lesequittungen, Schlüsselwiederherstellung und geräteübergreifende Schlüsselverwaltung.
