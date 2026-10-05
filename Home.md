@@ -36,4 +36,3 @@ Die Dokumentation beschreibt den geprüften Quellcode und seine Konfiguration. E
 
 Das in der Projektskizze benannte Team besteht aus Robin Hahn (Projektleitung), Niklas-Laurent Gröschel, Siar Noorzai, Zein Salloumi und Fatlinda Islami. Das Modul wird in der bereitgestellten Kick-off-Unterlage von Prof. Dr. Thomas Farrenkopf vorgestellt.
 
-Die Dokumentation folgt deren Schwerpunkten: Problemstellung, Vorgehen, Architektur, Tests, Ausführung, Zielerreichung und offene Punkte. Die Kick-off-Unterlage nennt außerdem einen Projektbericht im PDF-Format. Dieses Wiki bildet die Markdown-Grundlage; ein formaler PDF-Bericht und Präsentationsfolien sind eigene Abgabeartefakte.
