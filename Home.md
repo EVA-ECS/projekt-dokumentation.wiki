@@ -3,7 +3,6 @@
 <img src="https://raw.githubusercontent.com/wiki/EVA-ECS/projekt-dokumentation/assets/ecs-logo.webp" alt="ECS – EVA Chat System" width="260">
 
 **Projektdokumentation für das Mastermodul Entwicklung verteilter Anwendungen (WK2608)**  
-**Stand: 5. Oktober 2026**
 
 ECS ist ein webbasiertes Chat-System mit getrennten Diensten für den Zugang, die Benutzerverwaltung, die Speicherung und die Nachrichtenzustellung. Angemeldete Benutzer können private Gespräche führen und gespeicherte Nachrichten nachladen. Der Browser verschlüsselt den Nachrichteninhalt vor dem Versand; die Server verarbeiten den verschlüsselten Inhalt und die für die Weiterleitung benötigten Metadaten.
 
@@ -38,5 +37,3 @@ Die Dokumentation beschreibt den geprüften Quellcode und seine Konfiguration. E
 Das in der Projektskizze benannte Team besteht aus Robin Hahn (Projektleitung), Niklas-Laurent Gröschel, Siar Noorzai, Zein Salloumi und Fatlinda Islami. Das Modul wird in der bereitgestellten Kick-off-Unterlage von Prof. Dr. Thomas Farrenkopf vorgestellt.
 
 Die Dokumentation folgt deren Schwerpunkten: Problemstellung, Vorgehen, Architektur, Tests, Ausführung, Zielerreichung und offene Punkte. Die Kick-off-Unterlage nennt außerdem einen Projektbericht im PDF-Format. Dieses Wiki bildet die Markdown-Grundlage; ein formaler PDF-Bericht und Präsentationsfolien sind eigene Abgabeartefakte.
-
-**Grundlagen:** Projektskizze, S. 1–3; bereitgestellte Screenshots der Aufgabenstellung; Kick-off, S. 8–9, 14, 23 und 26. Alle Seitenangaben beziehen sich auf die PDF-Seiten ab 1; siehe [Quellen](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Quellen).
