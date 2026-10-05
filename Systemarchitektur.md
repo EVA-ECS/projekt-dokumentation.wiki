@@ -4,7 +4,7 @@
 
 EVA-ECS ist eine verteilte Chat-Anwendung für private Gespräche zwischen zwei angemeldeten Personen. Die Verarbeitung ist auf ein API-Gateway, einen UserService, einen Storage-Service und einen Delivery-Service aufgeteilt. RabbitMQ entkoppelt die Annahme einer Nachricht von ihrer Speicherung und Weiterleitung. Redis vermittelt die Live-Zustellung zum Gateway und hält kurzlebige Anwesenheitsinformationen. Supabase übernimmt die Authentifizierung und die dauerhafte Datenhaltung.
 
-Diese Seite beschreibt den am **5. Oktober 2026** geprüften Quelltext. Sie unterscheidet implementierte Abläufe von Eigenschaften, die erst durch einen gemeinsamen Systemlauf nachgewiesen werden müssen. Der aktuelle Verbindungs- und Routing-Lifecycle ist auf einen Gateway-Knoten ausgerichtet. Mehrere Backend-Services allein belegen noch keinen Betrieb mit mehreren unabhängigen WebSocket-Knoten.
+Sie unterscheidet implementierte Abläufe von Eigenschaften, die erst durch einen gemeinsamen Systemlauf nachgewiesen werden müssen. Der aktuelle Verbindungs- und Routing-Lifecycle ist auf einen Gateway-Knoten ausgerichtet. Mehrere Backend-Services allein belegen noch keinen Betrieb mit mehreren unabhängigen WebSocket-Knoten.
 
 ## Komponenten und Verantwortlichkeiten
 
