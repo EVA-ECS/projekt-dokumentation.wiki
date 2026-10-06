@@ -10,23 +10,26 @@ Sie unterscheidet implementierte Abläufe von Eigenschaften, die erst durch eine
 
 ```mermaid
 flowchart TB
-    A["Browser A"] <-->|"HTTP / WebSocket"| G["API-Gateway"]
-    B["Browser B"] <-->|"HTTP / WebSocket"| G
-    G -->|"HTTP über YARP"| U["UserService"]
-    U -->|"Auth- und Admin-API"| AUTH["Supabase Auth"]
-    G -->|"Publish"| QS["RabbitMQ: storage_queue"]
-    QS --> S["Storage-Service"]
-    S -->|"Raum-RPC und Nachrichteninsert"| DB["Supabase / PostgreSQL"]
-    S -->|"Send nach Speicherung"| QD["RabbitMQ: delivery_queue"]
-    QD --> D["Delivery-Service"]
-    D -->|"Presence lesen / Pub/Sub"| R["Redis"]
-    G -->|"Presence erneuern"| R
-    R -->|"gateway:delivery"| G
-    U -->|"Presence lesen"| R
-    G -->|"History mit Nutzer-Token"| DB
+    A[Browser A] -->|HTTP und WebSocket| T[Traefik]
+    B[Browser B] -->|HTTP und WebSocket| T
+    T --> G1[Gateway 1]
+    T --> G2[Gateway 2]
+    G1 -->|Benutzerfunktionen über YARP| U[UserService-Instanzen]
+    G2 -->|Benutzerfunktionen über YARP| U
+    G1 -->|Nachricht veröffentlichen| SQ[RabbitMQ: storage_queue]
+    G2 -->|Nachricht veröffentlichen| SQ
+    SQ -->|Konkurrierende Consumer| S[Storage-Instanzen]
+    S -->|Speichern| DB[Supabase]
+    S -->|Nach Speicherung weiterleiten| DQ[RabbitMQ: delivery_queue]
+    DQ -->|Konkurrierende Consumer| D[Delivery-Instanzen]
+    D -->|Veröffentlichen| R[Redis: gateway:delivery]
+    R -->|Pub/Sub| G1
+    R -->|Pub/Sub| G2
+    G1 -->|Zustellung bei lokaler Verbindung| A
+    G2 -->|Zustellung bei lokaler Verbindung| B
 ```
 
-Das Diagramm zeigt die aktive fachliche Verarbeitung. Der Publish-Pfad enthält zusätzlich die von MassTransit verwalteten Exchanges und Bindings. Die Queue-Namen im Diagramm sind die tatsächlichen aktiven Namen mit Unterstrich.
+Das Diagramm zeigt beispielhaft zwei bereits auf unterschiedliche Gateways verteilte Browser. Zwei geöffnete Browserfenster allein beweisen diese Verteilung noch nicht. UserService wird vom Gateway über den internen Dienstnamen angesprochen; die Compose-Konfiguration richtet dafür keinen eigenen Traefik-Router ein.
 
 | Komponente | Aufgabe | Eigener Zustand und Abhängigkeiten |
 |---|---|---|
@@ -144,7 +147,11 @@ Die WebSocket-Registry verwendet einen `SemaphoreSlim` pro lokaler Verbindung, d
 
 ## Verbindungen, Presence und mehrere Gateway-Knoten
 
-Das Gateway registriert pro Benutzer genau eine lokale WebSocket-Verbindung. Eine neue Verbindung ersetzt die vorherige Verbindung desselben Benutzers auf derselben Instanz; die alte Verbindung wird mit dem Anwendungscode `4001` geschlossen. Beim Aufbau und bei einem `presence.heartbeat` setzt das Gateway einen Redis-Schlüssel mit Ablaufzeit. Standardmäßig lautet der Schlüssel `eva-chat:online:<userId>` und ist 60 Sekunden gültig.
+Jede Gateway-Instanz verwaltet ihre WebSocket-Verbindungen lokal. Alle Instanzen abonnieren den gemeinsamen Redis-Kanal `gateway:delivery`. Liegt keine besondere Benutzer-Gateway-Zuordnung vor, veröffentlicht Delivery das Ereignis auf diesem gemeinsamen Kanal. Alle Gateways empfangen es, aber nur eine Instanz mit einer passenden lokalen Verbindung kann die Nachricht an diesen Empfänger weiterreichen. Eine zentrale Zuordnung von Benutzern zu Gateway-Instanzen ist für diesen Broadcast-Pfad nicht erforderlich.
+
+Presence ist in diesem Pfad kein Ausschlusskriterium mehr: Auch bei fehlendem Presence-Eintrag veröffentlicht Delivery die Nachricht. Der fehlende Eintrag erzeugt lediglich eine Warnmeldung. Eine bestehende WebSocket-Verbindung bleibt auf der Gateway-Instanz, die sie angenommen hat; nach einer erneuten Verbindung kann ein anderes Gateway zuständig sein. Eine zusätzliche Sticky-Session-Konfiguration ist im Compose-Aufbau nicht enthalten.
+
+Eine neue Verbindung ersetzt die vorherige Verbindung desselben Benutzers auf derselben Instanz; die alte Verbindung wird mit dem Anwendungscode `4001` geschlossen. Beim Aufbau und bei einem `presence.heartbeat` setzt das Gateway einen Redis-Schlüssel mit Ablaufzeit. Standardmäßig lautet der Schlüssel `eva-chat:online:<userId>` und ist 60 Sekunden gültig.
 
 Beim Verbindungsende entfernt das Gateway den Socket aus seiner Registry, löscht aber den Presence-Schlüssel nicht unmittelbar. Der Online-Status kann deshalb bis zum Ablauf der TTL hinter dem tatsächlichen Verbindungszustand zurückliegen. Auch zwischen einer Presence-Abfrage und dem Senden kann sich die Verbindung ändern. Presence dient der Anzeige und der Entscheidung über einen Live-Versuch, nicht als Zustellnachweis.
 
