@@ -62,4 +62,3 @@ Eine kompakte Demonstration sollte zuerst den tatsächlich umgesetzten privaten 
 
 Danach lässt sich der Verarbeitungsfluss anhand von Architektur, Queue-Zustand und gespeichertem verschlüsseltem Inhalt erläutern. Ein nachgelagerter kontrollierter Unterbrechungsversuch gehört in eine geeignete Testumgebung und benötigt ein Protokoll. Eine solche Vorführung darf nicht als bereits erfolgreicher Mehrknoten-Failover angekündigt werden.
 
-Die nächsten fachlichen und betrieblichen Arbeiten sind unter [Grenzen und Ausblick](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Grenzen-und-Ausblick) priorisiert. Die Struktur entspricht den Schwerpunkten des Kick-off für Überblick, Vorgehen, Ergebnisse und offene Punkte (S. 26 und 34–39).
