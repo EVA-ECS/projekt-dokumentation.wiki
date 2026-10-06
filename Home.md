@@ -34,5 +34,5 @@ Die Dokumentation beschreibt den geprüften Quellcode und seine Konfiguration. E
 
 ## Team und Betreuung
 
-Das in der Projektskizze benannte Team besteht aus Robin Hahn (Projektleitung), Niklas-Laurent Gröschel, Siar Noorzai, Zein Salloumi und Fatlinda Islami.
+Das in der Projektskizze benannte Team besteht aus Robin Hahn, Niklas-Laurent Gröschel, Siar Noorzai, Zein Salloumi und Fatlinda Islami.
 
