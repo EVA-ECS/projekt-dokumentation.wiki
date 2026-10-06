@@ -20,6 +20,7 @@
 **Ausführung und Bewertung**
 
 - [Installation und Betrieb](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb)
+- [Mehrere Gateways und Worker starten](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb#6-mehrere-gateways-und-worker-starten)
 - [Konfiguration](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Konfiguration)
 - [Tests und Qualitätssicherung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Tests-und-Qualitaetssicherung)
 - [Projektverlauf und Zielerreichung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Projektverlauf-und-Zielerreichung)

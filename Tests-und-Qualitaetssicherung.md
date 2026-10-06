@@ -31,6 +31,25 @@ Der Jest-Lauf dauerte rund 15 Sekunden und erfüllte alle vier globalen 80-%-Gre
 
 Der anfängliche Frontend-Testaufruf konnte wegen fehlender lokaler Jest-Installation nicht starten. Nach `npm ci` lief derselbe Testeinstieg erfolgreich. Dieser vorbereitende Abhängigkeitsfehler wird nicht als fehlgeschlagener Anwendungstest gezählt.
 
+## Ergänzende Prüfung vom 6. Oktober 2026: Mehrgateway-Betrieb
+
+Die Änderungen in Docker `dd6b375`, Gateway `31b3996` und Delivery `5960dca` wurden anhand der aktuellen `dev`-Stände abgeglichen. Die Docker-README nennt jeweils zwei Gateway-, Storage-, Delivery- und UserService-Container. Compose entfernt die festen Namen dieser Dienste und den direkten Gateway-Hostport; Traefik bildet den Clientzugang. Delivery veröffentlicht ohne Mapping auch bei fehlender Presence auf dem gemeinsamen Redis-Kanal.
+
+Die versionierte Compose-Datei wurde mit folgendem Befehl erfolgreich auf Konfigurationsgültigkeit geprüft, ohne lokale Zugangsdaten einzulesen oder Container zu starten:
+
+```powershell
+git -C Docker show origin/dev:docker-compose.yaml | docker compose -f - config --no-env-resolution --no-interpolate --quiet
+```
+
+Der Befehl wird im Elternverzeichnis der Repositories ausgeführt. Compose meldet lediglich das veraltete, ignorierte Feld `version`. Diese Prüfung belegt keine gültigen Zugangsdaten, erfolgreichen Builds oder Nachrichtenzustellung. Die [Betriebsanleitung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb#6-mehrere-gateways-und-worker-starten) enthält einen manuellen Mehrgateway-Test mit nachgewiesener Clientzuordnung, Nachrichten in beide Richtungen und einem getrennten Ausfallversuch. Er wurde bei dieser Aktualisierung nicht ausgeführt.
+
+Beim Codeabgleich fallen zwei **noch nicht angepasste Unit-Teststellen** auf:
+
+- [Gateway/ChatIntegrationTests.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/tests/unit/ChatIntegrationTests.cs) erzeugt `WebSocketConnectionRegistry` weiterhin ohne Argument. Der neue [Registry-Konstruktor](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/WebSocketConnectionRegistry.cs) benötigt einen Logger. Diese Aufrufe passen nicht mehr zur Signatur.
+- [Delivery/RedisDeliveryRouterTests.cs](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/tests/unit/RedisDeliveryRouterTests.cs) erwartet in `MissingPresenceAndMappingMeansOffline` noch einen Abbruch ohne Publish. Der aktuelle Router veröffentlicht in diesem Fall als Broadcast und liefert bei vorhandenen Subscribern `Delivered`.
+
+Diese Befunde stammen aus Quellcodeprüfung, nicht aus einem ausgeführten Testlauf. Die historischen Ergebnisse vom 5. Oktober gelten für den damaligen Versionssatz und belegen keinen erfolgreichen Testlauf der Überarbeitung. Die Testanpassungen gehören in die jeweiligen Servicerepositories; diese Wiki-Aktualisierung ändert keinen Anwendungscode.
+
 ## Tests lokal ausführen
 
 ### Backend-Repositories

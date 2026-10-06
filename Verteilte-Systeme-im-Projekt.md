@@ -67,7 +67,7 @@ Beleg: [Storage-Consumer](https://github.com/EVA-ECS/Storage-Service/blob/0f07b5
 
 ## 6. Ereignisreihenfolge
 
-Zeitstempel und Nachrichten-ID ermöglichen eine stabile Darstellung und Cursor-Paginierung. Sie stellen jedoch keine globale kausale Uhr dar. Parallel arbeitende Consumer, Wiederholungen und unterschiedliche Netzlaufzeiten können die beobachtete Ankunftsreihenfolge beeinflussen. Bei mehreren Gateways wären zusätzlich deren voneinander unabhängige Uhren zu berücksichtigen.
+Zeitstempel und Nachrichten-ID ermöglichen eine stabile Darstellung und Cursor-Paginierung. Sie stellen jedoch keine globale kausale Uhr dar. Parallel arbeitende Consumer, Wiederholungen und unterschiedliche Netzlaufzeiten können die beobachtete Ankunftsreihenfolge beeinflussen. Im Mehrgateway-Betrieb sind zusätzlich die voneinander unabhängigen Uhren der Instanzen zu berücksichtigen.
 
 ECS implementiert keine Lamport-Uhr, keine Vektoruhr und keinen globalen Konsens über alle Chat-Ereignisse. Für den aktuellen privaten Verlauf wird nach Zeitstempel und ID geordnet. Aus dieser Sortierung allein lässt sich nicht beweisen, dass eine Nachricht ursächlich vor einer anderen entstanden ist.
 
@@ -75,11 +75,13 @@ ECS implementiert keine Lamport-Uhr, keine Vektoruhr und keinen globalen Konsens
 
 Die fachliche Aufteilung ermöglicht es grundsätzlich, einzelne Verarbeitungsschritte getrennt zu betreiben. Mehrere Consumer können Arbeit aus einer Queue übernehmen. MassTransit begrenzt die parallele Verarbeitung in Storage; Delivery verwendet zusätzlich einen eigenen begrenzten Worker-Pool. Höhere Workerzahlen beseitigen jedoch keine Engpässe in Broker, Netzwerk oder Datenbank. Ohne Messung lässt sich keine optimale Einstellung angeben.
 
-Für zusätzliche Gateways reicht die Vervielfachung des Containers nicht aus. Die Verbindungstabelle liegt lokal; Verbindungsersetzung und Anwesenheit sind nicht als vollständiger instanzübergreifender Lebenszyklus umgesetzt. Delivery kennt zwar einen Pfad für Benutzer-zu-Gateway-Zuordnungen, das aktuelle Gateway schreibt diese Zuordnungen nicht und hört nur auf dem gemeinsamen Kanal. Feste Containernamen und Hostports im Compose-Aufbau kommen hinzu.
+Seit dem 6. Oktober 2026 lassen sich Gateway, UserService, Storage und Delivery über `docker compose up --scale ...` mehrfach starten. Die festen Containernamen dieser Dienste und der direkte Gateway-Hostport sind entfernt. Das Frontend adressiert Traefik, der neue HTTP-Anfragen und WebSocket-Verbindungen auf die Gateway-Instanzen verteilt. Eine offene WebSocket-Verbindung bleibt bei ihrem Gateway.
 
-Mehrere Gateways allein würden zudem die übrigen Ausfallpunkte nicht beseitigen. RabbitMQ, Redis, Reverse Proxy und der gemeinsame Host müssten ebenfalls in einem Verfügbarkeitskonzept betrachtet werden. Eine Neustartregel ersetzt keine zweite erreichbare Instanz.
+Die Verbindungstabelle bleibt lokal. Delivery veröffentlicht ohne Gateway-Mapping auf dem gemeinsamen Kanal `gateway:delivery`, auch wenn Presence fehlt. Redis verteilt jedes Live-Ereignis an alle abonnierten Gateways; nur eine Instanz mit lokalem Ziel-Socket kann an diese Verbindung senden. Das unterscheidet sich von den konkurrierenden RabbitMQ-Consumern: Mehrere Storage-/Delivery-Instanzen teilen die Queuearbeit, während alle Gateway-Subscriber den Broadcast erhalten. Für diesen Pfad ist keine zentrale Zuordnung nötig. Instanzübergreifende Sitzungsersetzung ist weiterhin nicht implementiert.
 
-Belege: [Gateway-Subscriber](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/RedisDeliverySubscriber.cs), [Delivery-Router](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Routing/RedisDeliveryRouter.cs), [Systemarchitektur](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Systemarchitektur).
+Die Anwendungsinstanzen sind damit horizontal skalierbar. Dies beseitigt die übrigen Ausfallpunkte nicht: RabbitMQ, Redis, Traefik und der gemeinsame Host werden nicht repliziert. Ein Gateway-Ausfall beendet dessen Sockets; Wiederverbindung und Nachladen sind gesondert zu prüfen. Auch Broadcast-Aufwand, Datenbanklast und tatsächlich erreichbarer Durchsatz benötigen Messungen.
+
+Belege: [Compose und skalierbare Dienste](https://github.com/EVA-ECS/Docker/blob/dd6b37501d575c05d28460ce0bb6f084e88df6f9/docker-compose.yaml), [Gateway-Subscriber](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/RedisDeliverySubscriber.cs), [Delivery-Router](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Routing/RedisDeliveryRouter.cs), [Start und Mehrgateway-Nachweis](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb#6-mehrere-gateways-und-worker-starten).
 
 ## 8. Sicherheit über Dienstgrenzen
 

@@ -14,7 +14,7 @@ Dieses Kapitel beschreibt den fachlichen Umfang der vorhandenen Anwendung. Die K
 | FA-04 | Nachrichten werden im Browser vor dem Versand verschlüsselt. | ECDH/AES-GCM für private Gespräche; verwendbare lokale Schlüssel und öffentlicher Schlüssel des Gegenübers sind Voraussetzung. |
 | FA-05 | Private Nachrichten werden per WebSocket angenommen und asynchron verarbeitet. | Gateway erzeugt Nachrichten-ID und Zeitstempel und veröffentlicht das Ereignis über RabbitMQ. |
 | FA-06 | Eine Nachricht wird vor der vorgesehenen Live-Zustellung gespeichert. | Storage schreibt in Supabase und leitet danach an die Delivery-Queue weiter. Beide Schritte bilden keine gemeinsame Transaktion. |
-| FA-07 | Online-Benutzer erhalten gespeicherte Nachrichten über ihre Verbindung. | Delivery prüft Routing/Anwesenheit; Redis und Gateway übernehmen die Live-Weiterleitung. Ein bestätigter Empfang im Browser wird nicht als eigenes Protokoll geführt. |
+| FA-07 | Online-Benutzer erhalten gespeicherte Nachrichten über ihre Verbindung. | Delivery veröffentlicht ohne Mapping auch bei fehlender Presence auf dem gemeinsamen Redis-Kanal. Alle Gateways prüfen ihre lokalen Zielverbindungen. Ein bestätigter Empfang im Browser wird nicht als eigenes Protokoll geführt. |
 | FA-08 | Benutzer können ihren Gesprächsverlauf seitenweise laden. | Authentifizierter Verlauf mit Cursor; Entschlüsselung im Browser. Die erforderlichen Zugriffsregeln müssen in Supabase eingerichtet sein. |
 | FA-09 | Verbindungsabbrüche werden erkennbar und Wiederverbindungen versucht. | Automatische Versuche vorhanden. Ein durch einen anderen Tab ersetzter Tab verbindet sich nicht automatisch erneut. |
 | FA-10 | Die Oberfläche zeigt den Bearbeitungsstand einer Nachricht. | Unter anderem Senden, an die Warteschlange übergeben, gespeichert und unbestätigt; keine Lesequittung. |
@@ -29,7 +29,7 @@ Dieses Kapitel beschreibt den fachlichen Umfang der vorhandenen Anwendung. Die K
 | QA-04 | Konsistente Verarbeitung bei Wiederholung | Nachrichten-ID, Ignorieren bereits gespeicherter IDs und Zusammenführung im Client verringern Duplikate; keine Ende-zu-Ende-Exactly-once-Garantie. |
 | QA-05 | Wiederaufnahme nach Unterbrechung | Gespeicherte Historie kann nachgeladen werden; Live-Ereignisse über Redis sind nicht dauerhaft gepuffert. |
 | QA-06 | Reproduzierbarkeit | Versionierte Komponenten, explizite Konfiguration, Setup- und Testanleitung; fehlendes Basisschema und unterschiedliche Konfigurationsnamen sind dokumentierte Grenzen. |
-| QA-07 | Skalierung und Ausfallsicherheit | Ursprüngliche Projektziele; in der aktuellen Einzel-Gateway-Konfiguration nicht vollständig nachgewiesen. |
+| QA-07 | Skalierung und Ausfallsicherheit | Mehrere Gateway-/Worker-Instanzen sind seit 6. Oktober 2026 über Compose und Redis-Broadcast umgesetzt. Protokollierter Mehrknotenlauf, Lastmessung und Ausfallnachweis bleiben getrennte Prüfungen. |
 
 Eine garantierte maximale Latenz, ein bestimmter Durchsatz oder eine prozentuale Verfügbarkeit werden nicht zugesichert. Dafür fehlen reproduzierbare Messreihen unter einer definierten Last und Topologie.
 

@@ -19,7 +19,7 @@ Die folgende Tabelle nennt deklarierte Versionen beziehungsweise Paketbereiche d
 | Containerbetrieb | Docker/Compose, Traefik, nginx | Zusammensetzung der Dienste, Einstieg ins Backend und Auslieferung des statischen Frontends |
 | Prüfwerkzeuge | Jest/Jest Expo, Testing Library, Playwright sowie .NET-Testprojekte | Komponenten-, Logik- und Integrationsprüfungen; Ausführungsnachweise separat dokumentiert |
 
-Die konkreten Versionen sind in den Projektdateien nachprüfbar: [Frontend](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/package.json), [Gateway](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Gateway.csproj), [UserService](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/UserService.csproj), [Storage-Service](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Storage-Service.csproj) und [Delivery-Service](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Delivery-Service.csproj).
+Die konkreten Versionen sind in den Projektdateien nachprüfbar: [Frontend](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/package.json), [Gateway](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Gateway.csproj), [UserService](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/UserService.csproj), [Storage-Service](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Storage-Service.csproj) und [Delivery-Service](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Delivery-Service.csproj).
 
 ## Entscheidung 1: Webfrontend mit Expo und React Native
 
@@ -31,13 +31,13 @@ Die Wahl bietet eine Grundlage für mehrere Oberflächen, der aktuelle Funktions
 
 Quellbelege: [Navigation](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/app/_layout.tsx), [Webexport und Auslieferung](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/Dockerfile), [API-Konfiguration](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/utils/api-client.ts) und [Browserabhängigkeit der Kryptografie](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/e2ee/e2ee.ts).
 
-## Entscheidung 2: Ein Gateway für den Clientzugang
+## Entscheidung 2: Gemeinsamer Clientzugang über mehrere Gateways
 
-Das Frontend verwendet eine konfigurierte Gateway-Basisadresse. Dort liegen die WebSocket-Verbindung, das Senden von Nachrichten und der History-Zugriff; YARP leitet die konfigurierten Benutzer- und Authentifizierungsrouten weiter. Backendadressen müssen damit nicht einzeln im Client bekannt sein.
+Das Frontend verwendet eine konfigurierte Gateway-Basisadresse, im aktuellen Compose-Aufbau `http://localhost`. Traefik verteilt HTTP-Anfragen und neue WebSocket-Verbindungen auf mehrere Gateway-Container. Dort liegen das Senden von Nachrichten und der History-Zugriff; YARP leitet die konfigurierten Benutzer- und Authentifizierungsrouten weiter. Backendadressen und einzelne Gateway-Instanzen müssen damit nicht im Client bekannt sein.
 
-Diese Konzentration vereinfacht den Clientvertrag und bündelt den Zugang zur Nachrichtenverarbeitung. Gleichzeitig wird das Gateway zu einer kritischen Laufzeitkomponente: Ein Ausfall trennt die dort gehaltenen WebSocket-Verbindungen. Das lokale Verbindungsregister und die verfügbare Routingkonfiguration sind bei einer späteren Verteilung über mehrere Gatewayinstanzen zu berücksichtigen. Die Aufteilung in Dienste allein belegt keine ausfallsichere Gatewaybereitstellung.
+Der gemeinsame Zugang vereinfacht den Clientvertrag. Seit dem 6. Oktober 2026 sind die festen Containernamen der skalierbaren Dienste und der direkte Gateway-Hostport entfernt. Eine bestehende WebSocket-Verbindung bleibt auf ihrer Instanz; ein Ausfall trennt deren Sockets. Redis-Broadcast ermöglicht die Weiterleitung an lokal verbundene Empfänger über Gateway-Grenzen hinweg. Traefik bleibt eine einzelne vorgeschaltete Instanz; ein störungsfreier Failover ist gesondert nachzuweisen.
 
-Quellbelege: [Gateway-Start und YARP-Registrierung](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Program.cs) sowie [lokales Verbindungsregister](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/WebSocketConnectionRegistry.cs).
+Quellbelege: [Compose und Traefik-Routing](https://github.com/EVA-ECS/Docker/blob/dd6b37501d575c05d28460ce0bb6f084e88df6f9/docker-compose.yaml), [Gateway-Start und YARP-Registrierung](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Program.cs) sowie [lokales Verbindungsregister](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/WebSocketConnectionRegistry.cs).
 
 ## Entscheidung 3: HTTP für Abrufe, WebSocket für Live-Kommunikation
 
@@ -47,7 +47,7 @@ Damit erhalten Abrufe klar abgegrenzte Anfragen und Antworten, während neue Cha
 
 Die Nutzerliste wird weiterhin alle 30 Sekunden per HTTP aktualisiert. Präsenzanzeige und eingehende Nachrichten verwenden somit bewusst unterschiedliche Aktualisierungswege. Eine lückenlos aktuelle Präsenz oder ein umfassendes Push-Protokoll für alle Zustandsänderungen ergibt sich daraus nicht.
 
-Quellbelege: [API-Client](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/utils/api-client.ts), [WebSocket-Lebenszyklus](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/chat/use-private-chat.ts) und [Chatendpunkte](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Controllers/ChatController.cs).
+Quellbelege: [API-Client](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/utils/api-client.ts), [WebSocket-Lebenszyklus](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/chat/use-private-chat.ts) und [Chatendpunkte](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Controllers/ChatController.cs).
 
 ## Entscheidung 4: Asynchrone Verarbeitung über RabbitMQ und MassTransit
 
@@ -63,11 +63,11 @@ Quellbelege: [Storage-Consumerkonfiguration](https://github.com/EVA-ECS/Storage-
 
 Redis übernimmt schnelle Zugriffe auf Präsenzinformationen und dient als Pub/Sub-Verbindung zwischen Delivery-Service und Gateway. Persistente Nachrichten bleiben Aufgabe der Datenbank. Dadurch erhalten Verbindungszustand und Gesprächshistorie getrennte Lebenszyklen.
 
-Diese Trennung verlangt einen Wiederanlaufpfad: Eine während fehlender Live-Verbindung nicht zugestellte Nachricht muss über die gespeicherte Historie verfügbar bleiben. Das Frontend lädt deshalb beim Auswählen eines Gesprächs und beim Wiederverbinden dessen Verlauf. Der Delivery-Service behandelt einen offline erkannten Empfänger als bearbeiteten Fall und verweist auf die gespeicherte Nachricht; er wartet nicht bis zu einer späteren Browserverbindung.
+Diese Trennung verlangt einen Wiederanlaufpfad: Eine während fehlender Live-Verbindung nicht zugestellte Nachricht muss über die gespeicherte Historie verfügbar bleiben. Das Frontend lädt deshalb beim Auswählen eines Gesprächs und beim Wiederverbinden dessen Verlauf. Delivery veröffentlicht ohne Gateway-Mapping auf dem gemeinsamen Kanal `gateway:delivery`, auch bei fehlender Presence. Alle Gateway-Subscriber erhalten das Ereignis und prüfen ihre lokalen Sockets. Ohne erreichbare Zielverbindung bleibt die History der Wiederabrufweg.
 
-Präsenz ist damit eine zeitabhängige Information. Eine vorhandene Redis-Markierung beweist weder eine aktuell erreichbare Person noch den Empfang einer einzelnen Nachricht. Die konfigurierbaren Routingoptionen sind eine Grundlage für Erweiterungen; einen erfolgreichen Betrieb mehrerer Gateways muss ein gesonderter Aufbau nachweisen.
+Präsenz ist damit eine zeitabhängige Information. Eine vorhandene Redis-Markierung beweist weder eine aktuell erreichbare Person noch den Empfang einer einzelnen Nachricht. Broadcast macht den Mehrgateway-Pfad unabhängig von einer zentralen Benutzer-Gateway-Zuordnung, erzeugt aber pro Nachricht Arbeit auf jeder Instanz. Start und Prüfung über zwei verschiedene Gateways sind unter [Installation und Betrieb](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb#6-mehrere-gateways-und-worker-starten) beschrieben.
 
-Quellbelege: [Redis-Routingkonfiguration](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Configuration/RedisOptions.cs), [Offline-Behandlung](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Processing/DeliveryMessageProcessor.cs) und [Nachladen im Frontend](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/chat/use-private-chat.ts).
+Quellbelege: [Redis-Routingkonfiguration](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Configuration/RedisOptions.cs), [Offline-Behandlung](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Processing/DeliveryMessageProcessor.cs) und [Nachladen im Frontend](https://github.com/EVA-ECS/Frontend/blob/997473027ca2ff89c09d1af6e23185716e34ae60/chat-app/src/chat/use-private-chat.ts).
 
 ## Entscheidung 6: Supabase für Identität und persistente Daten
 
@@ -77,7 +77,7 @@ Die Raumfunktion prüft die beteiligten Profile und sperrt die Erzeugung anhand 
 
 Der History-Pfad verwendet den Nutzertoken, während administrative Kontenoperationen und Storage-Schreibzugriffe privilegierte Serverzugänge benötigen. Daraus entsteht eine Grenze zwischen nutzerbezogenem Zugriff und vertrauenswürdiger Hintergrundverarbeitung. Zugleich bleibt Supabase eine externe Betriebsabhängigkeit: Eine erreichbare lokale Containerlandschaft allein reicht für Anmeldung und Speicherung nicht aus.
 
-Quellbelege: [Supabase-Auth-Anbindung](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/Services/SupabaseAuthClient.cs), [Raumfunktion und Transaktionssperre](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Database/Migrations/20260911_get_or_create_private_room.sql) und [History mit Nutzerberechtigung](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/SupabaseChatHistoryStore.cs).
+Quellbelege: [Supabase-Auth-Anbindung](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/Services/SupabaseAuthClient.cs), [Raumfunktion und Transaktionssperre](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Database/Migrations/20260911_get_or_create_private_room.sql) und [History mit Nutzerberechtigung](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/SupabaseChatHistoryStore.cs).
 
 ## Entscheidung 7: Inhaltsverschlüsselung im Client
 
@@ -89,6 +89,6 @@ Quellbeleg: [Kryptografiemodul](https://github.com/EVA-ECS/Frontend/blob/9974730
 
 ## Auswirkungen auf die Weiterentwicklung
 
-Die vorhandenen Grenzen lassen sich den jeweiligen Entscheidungen zuordnen: Weitere Clients benötigen einen tragfähigen Schlüssellebenszyklus; mehrere Gatewayinstanzen benötigen nachgewiesenes verbindungsbezogenes Routing; strengere Zustellzusagen benötigen zusätzliche Protokoll- und Konsistenzmechanismen. Solche Erweiterungen sind Aufgaben für einen späteren Ausbau und keine bereits erreichten Eigenschaften des aktuellen Stands.
+Die vorhandenen Grenzen lassen sich den jeweiligen Entscheidungen zuordnen: Weitere Geräte benötigen einen tragfähigen Schlüssellebenszyklus; der implementierte Mehrgateway-Pfad benötigt einen protokollierten Lauf über unterschiedliche Instanzen und Last-/Ausfallmessungen; strengere Zustellzusagen benötigen zusätzliche Protokoll- und Konsistenzmechanismen. Horizontale Skalierung der Anwendungscontainer ist umgesetzt, während diese weitergehenden Nachweise und Erweiterungen offen bleiben.
 
 Die vorhandenen Tests und ihre tatsächlich ausgeführten Prüfungen werden unter [Tests und Qualitätssicherung](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Tests-und-Qualitaetssicherung) getrennt von den Architekturabsichten dokumentiert. Konkrete Betriebsparameter stehen unter [Konfiguration](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Konfiguration); offene Erweiterungen sind unter [Grenzen und Ausblick](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Grenzen-und-Ausblick) zusammengefasst.

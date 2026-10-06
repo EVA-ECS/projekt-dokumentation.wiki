@@ -4,7 +4,9 @@
 
 EVA-ECS ist eine verteilte Chat-Anwendung für private Gespräche zwischen zwei angemeldeten Personen. Die Verarbeitung ist auf ein API-Gateway, einen UserService, einen Storage-Service und einen Delivery-Service aufgeteilt. RabbitMQ entkoppelt die Annahme einer Nachricht von ihrer Speicherung und Weiterleitung. Redis vermittelt die Live-Zustellung zum Gateway und hält kurzlebige Anwesenheitsinformationen. Supabase übernimmt die Authentifizierung und die dauerhafte Datenhaltung.
 
-Sie unterscheidet implementierte Abläufe von Eigenschaften, die erst durch einen gemeinsamen Systemlauf nachgewiesen werden müssen. Der aktuelle Verbindungs- und Routing-Lifecycle ist auf einen Gateway-Knoten ausgerichtet. Mehrere Backend-Services allein belegen noch keinen Betrieb mit mehreren unabhängigen WebSocket-Knoten.
+Seit der Überarbeitung vom **6. Oktober 2026** unterstützt die Anwendung mehrere Gateway-, UserService-, Storage- und Delivery-Container in einem Compose-Projekt. Traefik verteilt HTTP-Anfragen und neue WebSocket-Verbindungen auf die Gateway-Instanzen. Die Live-Zustellung verwendet Redis-Broadcast und die lokale Verbindungsliste jedes Gateways. Der Startaufruf und ein reproduzierbarer Nachweis über zwei unterschiedliche Gateways stehen unter [Installation und Betrieb](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb#6-mehrere-gateways-und-worker-starten).
+
+Diese Skalierung ist im Quellcode und in der Compose-Konfiguration umgesetzt. Ein erfolgreicher Mehrknotenlauf, gemessener Durchsatz und störungsfreier Weiterbetrieb bei Ausfällen benötigen gesonderte Laufzeitnachweise.
 
 ## Komponenten und Verantwortlichkeiten
 
@@ -44,7 +46,7 @@ Das Diagramm zeigt beispielhaft zwei bereits auf unterschiedliche Gateways verte
 
 Die Backend-Projekte zielen auf .NET 8. Gateway und UserService verwenden ASP.NET Core, Storage und Delivery den Worker SDK. Das Gateway integriert YARP als Reverse Proxy. Die Brokerintegration verwendet MassTransit 8.3.6. Die Zerlegung ist damit serviceorientiert und ereignisgestützt. Gemeinsame Verträge und das gemeinsam verwendete Supabase-Datenmodell bleiben Kopplungspunkte: Storage schreibt das Nachrichtenmodell, das Gateway liest es direkt.
 
-Quellgrundlage: [Gateway/Program.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Program.cs), [UserService/Program.cs](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/Program.cs), [Storage-Service/Program.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Program.cs) und [Delivery-Service/Program.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Program.cs).
+Quellgrundlage: [Gateway/Program.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Program.cs), [UserService/Program.cs](https://github.com/EVA-ECS/UserService/blob/cbb8937834f0666d4088ba8ee7d5aee583ccdc2f/Program.cs), [Storage-Service/Program.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/Program.cs) und [Delivery-Service/Program.cs](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Program.cs).
 
 ## Ablauf einer privaten Nachricht
 
@@ -79,26 +81,24 @@ sequenceDiagram
     participant Q as RabbitMQ
     participant D as Delivery
     participant R as Redis
-    participant G as Gateway
+    participant G1 as Gateway 1
+    participant G2 as Gateway 2
     participant B as Browser B
     Q->>D: delivery_queue
-    D->>R: Routing oder Presence lesen
-    alt Offline
-        D->>D: Regulär beenden
-    else Ziel bekannt
-        D->>R: Event veröffentlichen
-        R-->>D: Subscriberanzahl
-        opt Subscriber vorhanden
-            R-->>G: ChatMessageEvent
-            G-->>B: WebSocket-Ereignis
-            B->>B: Prüfen und entschlüsseln<br/>Nachricht anzeigen
-        end
-    end
+    D->>R: Mapping und Presence lesen
+    Note over D,R: Kein Mapping: Broadcast auch ohne Presence
+    D->>R: Publish auf gateway:delivery
+    R-->>D: Subscriberanzahl
+    R-->>G1: ChatMessageEvent
+    R-->>G2: ChatMessageEvent
+    G1->>G1: Kein lokaler Ziel-Socket: keine Zustellung
+    G2-->>B: WebSocket-Ereignis bei lokaler Verbindung
+    B->>B: Prüfen und entschlüsseln<br/>Nachricht anzeigen
 ```
 
 Ist keine Live-Zustellung möglich, bleibt die bereits gespeicherte Nachricht über die History abrufbar. Die Schritte nach dem Publish laufen asynchron. Die Reihenfolge der Antworten in den Diagrammen verdeutlicht die Zuständigkeiten; sie ist keine globale Zeitordnung zwischen der Antwort an den Sender und bereits laufenden Broker-Consumern. Eine sehr schnelle Speicherung kann beispielsweise vor dem Eintreffen der Publish-Antwort im Browser abgeschlossen sein.
 
-Quellgrundlage: [Gateway/Services/ChatManagerService.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/ChatManagerService.cs), [Storage-Service/QueueReceiver.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/QueueReceiver.cs) und [Gateway/Services/RedisDeliverySubscriber.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/RedisDeliverySubscriber.cs).
+Quellgrundlage: [Gateway/Services/ChatManagerService.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/ChatManagerService.cs), [Storage-Service/QueueReceiver.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/QueueReceiver.cs) und [Gateway/Services/RedisDeliverySubscriber.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/RedisDeliverySubscriber.cs).
 
 ## Bedeutung von Bestätigungen
 
@@ -128,12 +128,13 @@ Die Speicherung verhindert über `on_conflict=id` und `resolution=ignore-duplica
 | Speicherung gelingt, Delivery-Send scheitert | Der Datensatz bleibt bestehen. Ein weiterer Versuch kann das Event erneut weiterleiten. |
 | Weiterleitung gelingt, Transportbestätigung geht verloren | Erneute Verarbeitung und mehrfache Live-Ereignisse sind möglich. |
 | Redis wirft beim Routing oder Publish eine Exception | Delivery schlägt fehl; die konfigurierte Wiederholung greift. |
-| Empfänger ist offline oder es gibt keinen Redis-Subscriber | Delivery beendet die Verarbeitung regulär. Es entsteht keine zusätzliche Offline-Warteschlange. |
+| Presence fehlt | Ohne Gateway-Mapping veröffentlicht Delivery trotzdem auf dem gemeinsamen Kanal; es entsteht nur eine Warnmeldung. |
+| Kein Redis-Subscriber oder kein Ziel-Socket | Delivery bzw. Gateway beendet den Live-Versuch regulär. Es entsteht keine zusätzliche Offline-Warteschlange. |
 | Gateway hat keinen passenden Socket oder WebSocket-Senden scheitert | Der Subscriber protokolliert den Fall. Eine Rückmeldung an den ursprünglichen Delivery-Consumer fehlt. |
 
 Die Anwendung erreicht somit keine durchgängige Exactly-once-Zustellung. Wiederholbare Brokerverarbeitung und ein gegen doppelte IDs geschützter Insert werden mit einem flüchtigen Live-Pfad kombiniert. Redis Pub/Sub speichert verpasste Veröffentlichungen nicht zum späteren Abruf. Der dauerhaft gespeicherte Verlauf ist der vorhandene Wiederabrufweg. [Redis: Delivery semantics](https://redis.io/docs/latest/develop/pubsub/#delivery-semantics).
 
-Quellgrundlage: [Storage-Service/SupabaseChatMessageStore.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/SupabaseChatMessageStore.cs), [Delivery-Service/Processing/DeliveryMessageProcessor.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Processing/DeliveryMessageProcessor.cs) und [Delivery-Service/Routing/RedisDeliveryRouter.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Routing/RedisDeliveryRouter.cs).
+Quellgrundlage: [Storage-Service/SupabaseChatMessageStore.cs](https://github.com/EVA-ECS/Storage-Service/blob/0f07b58591af94ddf49db39aa6b65c843871e30b/SupabaseChatMessageStore.cs), [Delivery-Service/Processing/DeliveryMessageProcessor.cs](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Processing/DeliveryMessageProcessor.cs) und [Delivery-Service/Routing/RedisDeliveryRouter.cs](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Routing/RedisDeliveryRouter.cs).
 
 ## Nebenläufigkeit und Reihenfolge
 
@@ -143,7 +144,7 @@ Delivery verwendet dagegen einen tatsächlich registrierten `DeliveryWorkerPool`
 
 Diese Parallelität sichert weder eine globale noch eine gesprächsbezogene Zustellreihenfolge. Unterschiedliche Bearbeitungszeiten und Wiederholungen können die Live-Reihenfolge verändern. Die History ordnet nach Gateway-Zeitstempel und Nachrichten-ID als zweitem Sortierkriterium. Das ist eine stabile Sortierung, aber keine kausale Sequenznummer.
 
-Die WebSocket-Registry verwendet einen `SemaphoreSlim` pro lokaler Verbindung, damit nicht mehrere asynchrone Send-Aufrufe gleichzeitig auf denselben Socket schreiben. Dieser Schutz ist auf den Prozess und den Socket begrenzt; er koordiniert weder Broker-Worker noch verschiedene Gateway-Instanzen. Quellgrundlage: [DeliveryWorkerPool.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Processing/DeliveryWorkerPool.cs) und [WebSocketConnectionRegistry.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/WebSocketConnectionRegistry.cs).
+Die WebSocket-Registry verwendet einen `SemaphoreSlim` pro lokaler Verbindung, damit nicht mehrere asynchrone Send-Aufrufe gleichzeitig auf denselben Socket schreiben. Dieser Schutz ist auf den Prozess und den Socket begrenzt; er koordiniert weder Broker-Worker noch verschiedene Gateway-Instanzen. Quellgrundlage: [DeliveryWorkerPool.cs](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Processing/DeliveryWorkerPool.cs) und [WebSocketConnectionRegistry.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/WebSocketConnectionRegistry.cs).
 
 ## Verbindungen, Presence und mehrere Gateway-Knoten
 
@@ -153,13 +154,17 @@ Presence ist in diesem Pfad kein Ausschlusskriterium mehr: Auch bei fehlendem Pr
 
 Eine neue Verbindung ersetzt die vorherige Verbindung desselben Benutzers auf derselben Instanz; die alte Verbindung wird mit dem Anwendungscode `4001` geschlossen. Beim Aufbau und bei einem `presence.heartbeat` setzt das Gateway einen Redis-Schlüssel mit Ablaufzeit. Standardmäßig lautet der Schlüssel `eva-chat:online:<userId>` und ist 60 Sekunden gültig.
 
-Beim Verbindungsende entfernt das Gateway den Socket aus seiner Registry, löscht aber den Presence-Schlüssel nicht unmittelbar. Der Online-Status kann deshalb bis zum Ablauf der TTL hinter dem tatsächlichen Verbindungszustand zurückliegen. Auch zwischen einer Presence-Abfrage und dem Senden kann sich die Verbindung ändern. Presence dient der Anzeige und der Entscheidung über einen Live-Versuch, nicht als Zustellnachweis.
+Beim Verbindungsende entfernt das Gateway den Socket aus seiner Registry, löscht aber den Presence-Schlüssel nicht unmittelbar. Der Online-Status kann deshalb bis zum Ablauf der TTL hinter dem tatsächlichen Verbindungszustand zurückliegen. Presence dient der Anzeige; im Broadcast-Pfad verhindert ein fehlender Eintrag die Live-Weiterleitung nicht.
 
-Delivery enthält bereits eine Abzweigung für `gateway_for_user:<userId>` und instanzbezogene Kanäle `gateway:delivery:<gatewayId>`. Das Gateway pflegt ein solches Mapping jedoch nicht und abonniert ausschließlich den gemeinsamen Kanal `gateway:delivery`. Instanzübergreifende Sitzungsersetzung und ein vollständiger Mapping-Lifecycle fehlen. Der gemeinsame Kanal könnte Veröffentlichungen an mehrere Subscriber verteilen; daraus ergibt sich noch kein nachgewiesenes Mehrknoten-Konzept mit definiertem Verbindungs- und Ausfallverhalten.
+Die zusätzlich vorhandene Delivery-Abzweigung für `gateway_for_user:<userId>` und `gateway:delivery:<gatewayId>` wird im aktuellen Aufbau nicht benötigt: Das Gateway schreibt keine solchen Zuordnungen und abonniert nur den gemeinsamen Kanal. Ein extern oder aus einem früheren Aufbau vorhandener Mapping-Eintrag würde den Broadcast umgehen und kann die Live-Zustellung verhindern, solange kein Subscriber den instanzbezogenen Kanal bedient. Der gemeinsame Broadcast-Kanal muss auf allen Gateways und Delivery-Instanzen übereinstimmen.
 
-Für die Bewertung im Modul ist daher festzuhalten: Die asynchrone serviceübergreifende Verarbeitung ist im Quelltext vorhanden. Der geforderte Betrieb mit mehreren unabhängigen WebSocket-Knoten benötigt zusätzlich eine passende Topologie, eindeutige Regeln für mehrere Sitzungen und einen reproduzierbaren Test über Knotengrenzen. Ein störungsfreier Knotenausfall ist aktuell nicht belegt.
+Die Sitzungsersetzung gilt weiterhin nur innerhalb einer Instanz. Derselbe Benutzer kann auf verschiedenen Gateways gleichzeitig einen Socket besitzen; dann können mehrere Instanzen das Broadcast-Ereignis an seine jeweiligen Verbindungen senden. Ein Gateway-Ausfall beendet dessen Sockets. Wiederverbindung und History-Nachladen bilden den Wiederanlaufpfad; eine laufende Verbindung wird nicht auf eine andere Instanz übertragen.
 
-Quellgrundlage: [RedisUserPresenceStore.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Services/RedisUserPresenceStore.cs), [RedisRoutingOptions.cs](https://github.com/EVA-ECS/Gateway/blob/5428d7f33a0fa122aa1a52ab471fa16523fc6dd8/Configuration/RedisRoutingOptions.cs) und [RedisDeliveryRouter.cs](https://github.com/EVA-ECS/Delivery-Service/blob/bf6b071e5e5341b51af41427c4296708cb7bc535/Routing/RedisDeliveryRouter.cs).
+Mehrere Storage- bzw. Delivery-Instanzen konsumieren gemeinsam ihre jeweilige RabbitMQ-Queue. Sie teilen die Arbeit als konkurrierende Consumer, während Redis das Live-Ereignis an alle Gateway-Subscriber verteilt. Der Broadcast verursacht pro Nachricht Aufwand auf jeder Gateway-Instanz; eine lineare Durchsatzsteigerung ist daraus nicht ableitbar. Redis, RabbitMQ, Traefik und der gemeinsame Docker-Host bleiben einzelne Ausfallpunkte.
+
+Quellbelege der Überarbeitung: [Docker-Compose und skalierbare Dienste](https://github.com/EVA-ECS/Docker/blob/dd6b37501d575c05d28460ce0bb6f084e88df6f9/docker-compose.yaml), [Gateway-Registry und Instanzprotokollierung](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/WebSocketConnectionRegistry.cs) sowie [Delivery-Broadcast ohne Presence-Abbruch](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Routing/RedisDeliveryRouter.cs).
+
+Quellgrundlage: [RedisUserPresenceStore.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Services/RedisUserPresenceStore.cs), [RedisRoutingOptions.cs](https://github.com/EVA-ECS/Gateway/blob/31b3996fd328e4b64d0f27cbb4a39a00242e07ce/Configuration/RedisRoutingOptions.cs) und [RedisDeliveryRouter.cs](https://github.com/EVA-ECS/Delivery-Service/blob/5960dca083c9e13b9c7c7611fb291bb26e2501e0/Routing/RedisDeliveryRouter.cs).
 
 ## Architekturentscheidungen und ihre Grenzen
 

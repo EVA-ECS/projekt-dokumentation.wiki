@@ -8,9 +8,10 @@ Die folgenden Punkte beschreiben überprüfbare Einschränkungen und sinnvolle n
 
 | Bereich | Grenze | Praktische Folge |
 | --- | --- | --- |
-| Chat-Knoten | Nur ein Gateway im Standardaufbau; Verbindungsliste lokal | Das zentrale Muss-Ziel zweier unabhängig erreichbarer Chat-Knoten ist offen. |
-| Routing | Delivery unterstützt Zuordnungen zu einzelnen Gateways; der Gateway-Lebenszyklus erzeugt und pflegt sie nicht vollständig | Vorbereitete Routinglogik ist keine durchgehend implementierte Mehrgateway-Lösung. |
-| Startkonfiguration | Delivery benötigt abweichend von der vorhandenen Compose-Übergabe die tatsächlich gelesenen RabbitMQ-/Redis-Schlüssel | Ohne passende Konfiguration kann der Dienst Broker und Redis im Containerverbund nicht korrekt nutzen. |
+| Chat-Knoten | Mehrere Gateways über Compose skalierbar; Verbindungsliste bleibt lokal | Die Implementierung für zwei Chat-Knoten ist vorhanden; der protokollierte Test über unterschiedliche Instanzen bleibt offen. |
+| Routing und Sitzungen | Gemeinsamer Redis-Broadcast; Sitzungsersetzung nur innerhalb einer Gateway-Instanz | Mehrere Sockets desselben Benutzers auf unterschiedlichen Instanzen sind möglich. Broadcast-Aufwand wächst mit der Gatewayanzahl. |
+| Startkonfiguration | Broker-/Redis-Verbindungswerte sind korrigiert; Delivery-Präsenzpräfix bleibt abweichend, alter Broker-Definitionsimport bleibt aktiv | Live-Broadcast funktioniert unabhängig von Presence; Präfix angleichen und vorhandene Brokerzugänge/Importe berücksichtigen. |
+| Infrastruktur | Redis, RabbitMQ, Traefik und Docker-Host werden nicht repliziert | Skalierung der Anwendungskomponenten allein ergibt keine Hochverfügbarkeit des Gesamtsystems. |
 | Datenbankaufbau | Migrationen sind vorhanden, vollständige Ausgangs-DDL und produktive Zugriffsregeln fehlen im Repository | Ein neues Supabase-Projekt lässt sich aus dem Quellcode allein nicht vollständig und nachweisbar gleichwertig herstellen. |
 | Versionierung | Nicht alle Dienste beziehen Contracts auf dieselbe Art | Ein vollständiger Build setzt passende Projekt-/Paketversionen und gegebenenfalls Paketquellenzugriff voraus. |
 | Zuverlässigkeit | Datenbank-Schreiben und Delivery-Send sind nicht atomar gekoppelt | Wiederholungen und ein Abstand zwischen gespeicherter Nachricht und Live-Signal müssen berücksichtigt werden. |
@@ -33,7 +34,7 @@ Der erste sinnvolle Schritt ist ein geschlossener Erststart auf einer definierte
 
 ## Priorität 2: Das ursprüngliche Mehrknotenziel nachweisen
 
-Eine konsistente Mehrgateway-Strategie muss festlegen, welcher Knoten eine Verbindung besitzt, wie diese Zuordnung erneuert wird, wie Verbindungen ersetzt werden und wie veraltete Einträge nach einem Ausfall behandelt werden. Dazu gehören passende Redis-Kanäle beziehungsweise eine bewusst gewählte gemeinsame Verteilungsstrategie und eine Startkonfiguration ohne konkurrierende feste Hostports oder Containernamen.
+Die Mehrgateway-Strategie ist seit dem 6. Oktober 2026 umgesetzt: Traefik verteilt neue Verbindungen, jedes Gateway hält seine Sockets lokal, und Delivery verteilt Live-Ereignisse über den gemeinsamen Redis-Kanal. Die skalierbaren Dienste besitzen keine festen Containernamen; Gateways konkurrieren nicht um einen Hostport. Der nächste Schritt ist der dokumentierte Lauf über unterschiedliche Instanzen gemäß [Installation und Betrieb](https://github.com/EVA-ECS/projekt-dokumentation/wiki/Installation-und-Betrieb#6-mehrere-gateways-und-worker-starten), einschließlich Mehrfachsitzungen und Wiederverbindung.
 
 **Abnahmekriterium:** Mindestens zwei Gateways laufen gleichzeitig. Zwei Clients sind nachweisbar mit unterschiedlichen Instanzen verbunden. Private Nachrichten werden in beide Richtungen gespeichert und zugestellt. Die Zuordnung und der Weg durch die beteiligten Dienste sind anhand von Protokollen nachvollziehbar. Erst dieser Versuch belegt M-01 und den instanzübergreifenden Teil von M-02.
 
